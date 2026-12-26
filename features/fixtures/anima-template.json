@@ -1,0 +1,128 @@
+{
+  "1": {
+    "class_type": "FixtureValue",
+    "inputs": {
+      "unet_name": "model-a.sft"
+    },
+    "_meta": {
+      "title": "$model_name"
+    }
+  },
+  "2": {
+    "class_type": "FixtureValue",
+    "inputs": {
+      "sampler_name": "euler"
+    },
+    "_meta": {
+      "title": "$sampler"
+    }
+  },
+  "3": {
+    "class_type": "FixtureValue",
+    "inputs": {
+      "scheduler": "normal"
+    },
+    "_meta": {
+      "title": "$scheduler"
+    }
+  },
+  "4": {
+    "class_type": "FixtureValue",
+    "inputs": {
+      "int": 25
+    },
+    "_meta": {
+      "title": "$steps"
+    }
+  },
+  "5": {
+    "class_type": "FixtureValue",
+    "inputs": {
+      "cfg": 4.5
+    },
+    "_meta": {
+      "title": "$cfg"
+    }
+  },
+  "6": {
+    "class_type": "FixtureValue",
+    "inputs": {
+      "value": 41
+    },
+    "_meta": {
+      "title": "$seed"
+    }
+  },
+  "7": {
+    "class_type": "FixtureValue",
+    "inputs": {
+      "value": 1
+    },
+    "_meta": {
+      "title": "$batch"
+    }
+  },
+  "8": {
+    "class_type": "FixtureValue",
+    "inputs": {
+      "size": 832
+    },
+    "_meta": {
+      "title": "$width"
+    }
+  },
+  "9": {
+    "class_type": "FixtureValue",
+    "inputs": {
+      "size": 1216
+    },
+    "_meta": {
+      "title": "$height"
+    }
+  },
+  "10": {
+    "class_type": "FixtureValue",
+    "inputs": {
+      "string_b": "Synthetic subject"
+    },
+    "_meta": {
+      "title": "$positive"
+    }
+  },
+  "11": {
+    "class_type": "FixtureValue",
+    "inputs": {
+      "string_b": "Synthetic exclusion"
+    },
+    "_meta": {
+      "title": "$negative"
+    }
+  },
+  "12": {
+    "class_type": "FixtureValue",
+    "inputs": {
+      "string": "fixture-tag"
+    },
+    "_meta": {
+      "title": "$tags"
+    }
+  },
+  "13": {
+    "class_type": "FixtureValue",
+    "inputs": {
+      "string": "fixture-output"
+    },
+    "_meta": {
+      "title": "$destination_pattern"
+    }
+  },
+  "14": {
+    "class_type": "FixtureValue",
+    "inputs": {
+      "string": "fixture-image"
+    },
+    "_meta": {
+      "title": "$filename_pattern"
+    }
+  }
+}
