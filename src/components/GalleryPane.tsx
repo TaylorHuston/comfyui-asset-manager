@@ -31,12 +31,23 @@ import {
   EmptyTitle,
 } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
+import { isDateRangeInverted } from '@/lib/date-range'
 import type {
   GalleryAsset,
+  GalleryDatePreset,
   GalleryListResult,
   GallerySort,
 } from '@/types'
 import { cn } from '@/lib/utils'
+
+const DATE_PRESETS: readonly { value: Exclude<GalleryDatePreset, 'custom'>; label: string }[] = [
+  { value: 'any', label: 'Any time' },
+  { value: 'today', label: 'Today' },
+  { value: '7d', label: 'Last 7 days' },
+  { value: '30d', label: 'Last 30 days' },
+]
 
 export type GalleryPaneProps = {
   gallery: GalleryListResult
@@ -44,6 +55,9 @@ export type GalleryPaneProps = {
   selectedModels: string[]
   selectedSamplers: string[]
   selectedSchedulers: string[]
+  datePreset: GalleryDatePreset
+  dateFrom: string
+  dateTo: string
   sort: GallerySort
   loading: boolean
   selectedAssetId: string | null
@@ -51,8 +65,12 @@ export type GalleryPaneProps = {
   onModelsChange: (next: string[]) => void
   onSamplersChange: (next: string[]) => void
   onSchedulersChange: (next: string[]) => void
+  onDatePresetChange: (preset: Exclude<GalleryDatePreset, 'custom'>) => void
+  onDateFromChange: (next: string) => void
+  onDateToChange: (next: string) => void
   onSortChange: (sort: GallerySort) => void
   onClearFilters: () => void
+  onClearModalFilters: () => void
   onRescan: () => void
   onLoadMore: () => void
   onSelectAsset: (asset: GalleryAsset) => void
@@ -64,6 +82,9 @@ export function GalleryPane({
   selectedModels,
   selectedSamplers,
   selectedSchedulers,
+  datePreset,
+  dateFrom,
+  dateTo,
   sort,
   loading,
   selectedAssetId,
@@ -71,18 +92,25 @@ export function GalleryPane({
   onModelsChange,
   onSamplersChange,
   onSchedulersChange,
+  onDatePresetChange,
+  onDateFromChange,
+  onDateToChange,
   onSortChange,
   onClearFilters,
+  onClearModalFilters,
   onRescan,
   onLoadMore,
   onSelectAsset,
 }: GalleryPaneProps) {
   const [filtersOpen, setFiltersOpen] = useState(false)
 
+  const hasDateFilter = Boolean(dateFrom.trim() || dateTo.trim())
+  const dateRangeInverted = isDateRangeInverted(dateFrom, dateTo)
   const activeFacetCount =
     selectedModels.length +
     selectedSamplers.length +
-    selectedSchedulers.length
+    selectedSchedulers.length +
+    (hasDateFilter ? 1 : 0)
   const hasActiveFilters = search.trim().length > 0 || activeFacetCount > 0
 
   if (!gallery.configured) {
@@ -106,7 +134,7 @@ export function GalleryPane({
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 grid-cols-1 gap-4">
       {gallery.error && (
         <Alert variant="destructive" role="alert">
           <AlertCircleIcon aria-hidden="true" />
@@ -114,9 +142,9 @@ export function GalleryPane({
         </Alert>
       )}
 
-      <div className="grid gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-48 flex-1">
+      <div className="grid min-w-0 grid-cols-1 gap-2.5">
+        <div className="flex flex-col gap-2 @lg/gallery:flex-row @lg/gallery:items-center">
+          <div className="relative w-full min-w-0 @lg/gallery:flex-1">
             <SearchIcon
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
@@ -131,51 +159,53 @@ export function GalleryPane({
             />
           </div>
 
-          <Button
-            type="button"
-            variant={activeFacetCount > 0 ? 'secondary' : 'outline'}
-            size="sm"
-            onClick={() => setFiltersOpen(true)}
-          >
-            <SlidersHorizontalIcon data-icon="inline-start" aria-hidden="true" />
-            Filters
-            {activeFacetCount > 0 && (
-              <Badge variant="default" className="ml-0.5 tabular-nums">
-                {activeFacetCount}
-              </Badge>
-            )}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 @lg/gallery:shrink-0">
+            <Button
+              type="button"
+              variant={activeFacetCount > 0 ? 'secondary' : 'outline'}
+              size="sm"
+              onClick={() => setFiltersOpen(true)}
+            >
+              <SlidersHorizontalIcon data-icon="inline-start" aria-hidden="true" />
+              Filters
+              {activeFacetCount > 0 && (
+                <Badge variant="default" className="ml-0.5 tabular-nums">
+                  {activeFacetCount}
+                </Badge>
+              )}
+            </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              onSortChange(sort === 'newest' ? 'oldest' : 'newest')
-            }
-          >
-            {sort === 'newest' ? (
-              <ArrowDownWideNarrowIcon data-icon="inline-start" aria-hidden="true" />
-            ) : (
-              <ArrowUpNarrowWideIcon data-icon="inline-start" aria-hidden="true" />
-            )}
-            {sort === 'newest' ? 'Newest first' : 'Oldest first'}
-          </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                onSortChange(sort === 'newest' ? 'oldest' : 'newest')
+              }
+            >
+              {sort === 'newest' ? (
+                <ArrowDownWideNarrowIcon data-icon="inline-start" aria-hidden="true" />
+              ) : (
+                <ArrowUpNarrowWideIcon data-icon="inline-start" aria-hidden="true" />
+              )}
+              {sort === 'newest' ? 'Newest first' : 'Oldest first'}
+            </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={loading}
-            onClick={onRescan}
-          >
-            <RefreshCwIcon
-              data-icon="inline-start"
-              aria-hidden="true"
-              className={loading ? 'animate-spin' : undefined}
-            />
-            Refresh
-          </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loading}
+              onClick={onRescan}
+            >
+              <RefreshCwIcon
+                data-icon="inline-start"
+                aria-hidden="true"
+                className={loading ? 'animate-spin' : undefined}
+              />
+              Refresh
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -277,40 +307,98 @@ export function GalleryPane({
       )}
 
       <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-3xl">
+          <DialogHeader className="shrink-0">
             <DialogTitle>Filter gallery</DialogTitle>
             <DialogDescription>
-              Select one or more values per axis. Options within an axis match
-              any selected value; multiple axes narrow results together.
+              Filter by creation date and metadata axes. Options within an axis
+              match any selected value; axes and date bounds narrow results
+              together.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 sm:grid-cols-3">
-            <MultiSelectList
-              label="Base Model"
-              options={gallery.facets.models}
-              selected={selectedModels}
-              onChange={onModelsChange}
-              emptyMessage="No models indexed"
-            />
-            <MultiSelectList
-              label="Sampler"
-              options={gallery.facets.samplers}
-              selected={selectedSamplers}
-              onChange={onSamplersChange}
-              emptyMessage="No samplers indexed"
-            />
-            <MultiSelectList
-              label="Scheduler"
-              options={gallery.facets.schedulers}
-              selected={selectedSchedulers}
-              onChange={onSchedulersChange}
-              emptyMessage="No schedulers indexed"
-            />
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto overscroll-contain">
+            <fieldset className="grid min-w-0 grid-cols-1 gap-2.5">
+              <legend className="text-xs leading-6 font-medium text-foreground">
+                Creation date
+              </legend>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {DATE_PRESETS.map((preset) => {
+                  const isSelected = datePreset === preset.value
+                  return (
+                    <Button
+                      key={preset.value}
+                      type="button"
+                      size="xs"
+                      variant={isSelected ? 'default' : 'outline'}
+                      aria-pressed={isSelected}
+                      onClick={() => onDatePresetChange(preset.value)}
+                    >
+                      {preset.label}
+                    </Button>
+                  )
+                })}
+              </div>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="gallery-date-from">From</Label>
+                  <Input
+                    id="gallery-date-from"
+                    type="date"
+                    value={dateFrom}
+                    onChange={(e) => onDateFromChange(e.target.value)}
+                    className="bg-background dark:bg-input/30"
+                  />
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="gallery-date-to">To</Label>
+                  <Input
+                    id="gallery-date-to"
+                    type="date"
+                    value={dateTo}
+                    onChange={(e) => onDateToChange(e.target.value)}
+                    className="bg-background dark:bg-input/30"
+                  />
+                </div>
+              </div>
+              {dateRangeInverted && (
+                <p
+                  role="alert"
+                  className="text-xs font-medium text-destructive"
+                >
+                  Start date must be on or before end date.
+                </p>
+              )}
+            </fieldset>
+
+            <Separator />
+
+            <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-3">
+              <MultiSelectList
+                label="Base Model"
+                options={gallery.facets.models}
+                selected={selectedModels}
+                onChange={onModelsChange}
+                emptyMessage="No models indexed"
+              />
+              <MultiSelectList
+                label="Sampler"
+                options={gallery.facets.samplers}
+                selected={selectedSamplers}
+                onChange={onSamplersChange}
+                emptyMessage="No samplers indexed"
+              />
+              <MultiSelectList
+                label="Scheduler"
+                options={gallery.facets.schedulers}
+                selected={selectedSchedulers}
+                onChange={onSchedulersChange}
+                emptyMessage="No schedulers indexed"
+              />
+            </div>
           </div>
 
-          <DialogFooter className="items-center sm:justify-between">
+          <DialogFooter className="shrink-0 items-center sm:justify-between">
             <span className="text-xs text-muted-foreground tabular-nums">
               Showing {gallery.filteredCount} of {gallery.totalCount}{' '}
               {gallery.totalCount === 1 ? 'image' : 'images'}
@@ -320,13 +408,9 @@ export function GalleryPane({
                 type="button"
                 variant="outline"
                 disabled={activeFacetCount === 0}
-                onClick={() => {
-                  onModelsChange([])
-                  onSamplersChange([])
-                  onSchedulersChange([])
-                }}
+                onClick={onClearModalFilters}
               >
-                Clear axes
+                Clear all
               </Button>
               <Button type="button" onClick={() => setFiltersOpen(false)}>
                 Done

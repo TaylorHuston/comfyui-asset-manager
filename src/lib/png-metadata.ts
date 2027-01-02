@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import { ANIMA_BASIC_BINDINGS } from '../types'
 import type { AnimaFormValues, ComfyNode, ComfyPrompt } from '../types'
@@ -10,6 +11,7 @@ const PNG_SIGNATURE = new Uint8Array([
 export const PNG_METADATA_PARSER_VERSION = 5
 
 const MAX_INFLATED_CHUNK_BYTES = 2 * 1024 * 1024
+const MAX_RAW_TEXT_CHUNK_BYTES = 4 * 1024 * 1024
 const MAX_GRAPH_STEPS = 200
 const MAX_RESOLVED_TEXT_LENGTH = 64 * 1024
 
@@ -70,90 +72,176 @@ function indexOfZero(buf: Uint8Array, start: number): number {
   return -1
 }
 
-function readPngTextChunks(buf: Uint8Array): {
+type PngChunkState = {
   width: number | null
   height: number | null
   textChunks: Map<string, string>
-} {
-  const textChunks = new Map<string, string>()
-  let width: number | null = null
-  let height: number | null = null
+}
 
-  if (!isPngBuffer(buf)) {
-    return { width, height, textChunks }
+const latin1Decoder = new TextDecoder('latin1')
+const utf8Decoder = new TextDecoder('utf-8', { fatal: false })
+
+function decodePngChunk(
+  type: string,
+  chunk: Uint8Array,
+  state: PngChunkState,
+): void {
+  if (type === 'IHDR' && chunk.length >= 8) {
+    state.width = readUint32BE(chunk, 0)
+    state.height = readUint32BE(chunk, 4)
+  } else if (type === 'tEXt') {
+    const sep = indexOfZero(chunk, 0)
+    if (sep > 0) {
+      const key = latin1Decoder.decode(chunk.subarray(0, sep))
+      const value = latin1Decoder.decode(chunk.subarray(sep + 1))
+      state.textChunks.set(key, value)
+    }
+  } else if (type === 'zTXt') {
+    const sep = indexOfZero(chunk, 0)
+    if (sep > 0 && sep + 2 <= chunk.length) {
+      const key = latin1Decoder.decode(chunk.subarray(0, sep))
+      try {
+        const inflated = inflateSync(chunk.subarray(sep + 2), {
+          maxOutputLength: MAX_INFLATED_CHUNK_BYTES,
+        })
+        state.textChunks.set(key, latin1Decoder.decode(inflated))
+      } catch {
+        // Ignore corrupt or oversized compressed text chunk without failing the whole file.
+      }
+    }
+  } else if (type === 'iTXt') {
+    const keyEnd = indexOfZero(chunk, 0)
+    if (keyEnd > 0 && keyEnd + 3 <= chunk.length) {
+      const key = latin1Decoder.decode(chunk.subarray(0, keyEnd))
+      const compressionFlag = chunk[keyEnd + 1]
+      const langEnd = indexOfZero(chunk, keyEnd + 3)
+      if (langEnd !== -1) {
+        const translatedEnd = indexOfZero(chunk, langEnd + 1)
+        if (translatedEnd !== -1) {
+          const rawText = chunk.subarray(translatedEnd + 1)
+          try {
+            const textBytes =
+              compressionFlag === 1
+                ? inflateSync(rawText, {
+                    maxOutputLength: MAX_INFLATED_CHUNK_BYTES,
+                  })
+                : rawText
+            if (textBytes.byteLength <= MAX_INFLATED_CHUNK_BYTES) {
+              state.textChunks.set(key, utf8Decoder.decode(textBytes))
+            }
+          } catch {
+            // Ignore corrupt or oversized compressed iTXt chunk.
+          }
+        }
+      }
+    }
+  }
+}
+
+function readPngTextChunks(buf: Uint8Array): PngChunkState {
+  const state: PngChunkState = {
+    width: null,
+    height: null,
+    textChunks: new Map<string, string>(),
   }
 
-  const latin1 = new TextDecoder('latin1')
-  const utf8 = new TextDecoder('utf-8', { fatal: false })
+  if (!isPngBuffer(buf)) {
+    return state
+  }
+
   let pos = 8
 
   while (pos + 12 <= buf.length) {
     const length = readUint32BE(buf, pos)
-    const type = latin1.decode(buf.subarray(pos + 4, pos + 8))
+    const type = latin1Decoder.decode(buf.subarray(pos + 4, pos + 8))
     const dataStart = pos + 8
     const dataEnd = dataStart + length
 
     if (dataEnd + 4 > buf.length) break
+    if (type === 'IEND') break
 
-    const chunk = buf.subarray(dataStart, dataEnd)
-
-    if (type === 'IHDR' && chunk.length >= 8) {
-      width = readUint32BE(chunk, 0)
-      height = readUint32BE(chunk, 4)
-    } else if (type === 'tEXt') {
-      const sep = indexOfZero(chunk, 0)
-      if (sep > 0) {
-        const key = latin1.decode(chunk.subarray(0, sep))
-        const value = latin1.decode(chunk.subarray(sep + 1))
-        textChunks.set(key, value)
-      }
-    } else if (type === 'zTXt') {
-      const sep = indexOfZero(chunk, 0)
-      if (sep > 0 && sep + 2 <= chunk.length) {
-        const key = latin1.decode(chunk.subarray(0, sep))
-        try {
-          const inflated = inflateSync(chunk.subarray(sep + 2), {
-            maxOutputLength: MAX_INFLATED_CHUNK_BYTES,
-          })
-          textChunks.set(key, latin1.decode(inflated))
-        } catch {
-          // Ignore corrupt or oversized compressed text chunk without failing the whole file.
-        }
-      }
-    } else if (type === 'iTXt') {
-      const keyEnd = indexOfZero(chunk, 0)
-      if (keyEnd > 0 && keyEnd + 3 <= chunk.length) {
-        const key = latin1.decode(chunk.subarray(0, keyEnd))
-        const compressionFlag = chunk[keyEnd + 1]
-        const langEnd = indexOfZero(chunk, keyEnd + 3)
-        if (langEnd !== -1) {
-          const translatedEnd = indexOfZero(chunk, langEnd + 1)
-          if (translatedEnd !== -1) {
-            const rawText = chunk.subarray(translatedEnd + 1)
-            try {
-              const textBytes =
-                compressionFlag === 1
-                  ? inflateSync(rawText, {
-                      maxOutputLength: MAX_INFLATED_CHUNK_BYTES,
-                    })
-                  : rawText
-              if (textBytes.byteLength <= MAX_INFLATED_CHUNK_BYTES) {
-                textChunks.set(key, utf8.decode(textBytes))
-              }
-            } catch {
-              // Ignore corrupt or oversized compressed iTXt chunk.
-            }
-          }
-        }
-      }
-    } else if (type === 'IEND') {
-      break
+    if (
+      type === 'IHDR' ||
+      type === 'tEXt' ||
+      type === 'zTXt' ||
+      type === 'iTXt'
+    ) {
+      decodePngChunk(type, buf.subarray(dataStart, dataEnd), state)
     }
 
     pos = dataEnd + 4
   }
 
-  return { width, height, textChunks }
+  return state
+}
+
+function readExactSync(
+  fd: number,
+  target: Buffer,
+  length: number,
+  position: number,
+): boolean {
+  let totalRead = 0
+  while (totalRead < length) {
+    const bytesRead = fs.readSync(
+      fd,
+      target,
+      totalRead,
+      length - totalRead,
+      position + totalRead,
+    )
+    if (bytesRead <= 0) return false
+    totalRead += bytesRead
+  }
+  return true
+}
+
+function readPngTextChunksFromFile(filePath: string): PngChunkState {
+  const state: PngChunkState = {
+    width: null,
+    height: null,
+    textChunks: new Map<string, string>(),
+  }
+
+  const fd = fs.openSync(filePath, 'r')
+  try {
+    const fileSize = fs.fstatSync(fd).size
+    if (fileSize < PNG_SIGNATURE.length) return state
+
+    const headerBuf = Buffer.allocUnsafe(8)
+    if (!readExactSync(fd, headerBuf, 8, 0) || !isPngBuffer(headerBuf)) {
+      return state
+    }
+
+    let pos = 8
+    while (pos + 12 <= fileSize) {
+      if (!readExactSync(fd, headerBuf, 8, pos)) break
+      const length = readUint32BE(headerBuf, 0)
+      const type = headerBuf.toString('latin1', 4, 8)
+      const dataStart = pos + 8
+      const dataEnd = dataStart + length
+
+      if (dataEnd + 4 > fileSize) break
+      if (type === 'IEND') break
+
+      const shouldRead =
+        (type === 'IHDR' && length >= 8 && length <= 64) ||
+        ((type === 'tEXt' || type === 'zTXt' || type === 'iTXt') &&
+          length <= MAX_RAW_TEXT_CHUNK_BYTES)
+
+      if (shouldRead) {
+        const chunkBuf = Buffer.allocUnsafe(length)
+        if (!readExactSync(fd, chunkBuf, length, dataStart)) break
+        decodePngChunk(type, chunkBuf, state)
+      }
+
+      pos = dataEnd + 4
+    }
+
+    return state
+  } finally {
+    fs.closeSync(fd)
+  }
 }
 
 function asString(value: unknown): string | null {
@@ -815,8 +903,11 @@ function extractComfyGraphValues(
   }
 }
 
-/** Parse PNG dimensions and ComfyUI generation metadata without throwing on malformed files. */
-export function parsePngMetadata(buf: Uint8Array): ParsedPngMetadata {
+function parsePngMetadataFromChunks({
+  width,
+  height,
+  textChunks,
+}: PngChunkState): ParsedPngMetadata {
   const empty: ParsedPngMetadata = {
     width: null,
     height: null,
@@ -838,7 +929,6 @@ export function parsePngMetadata(buf: Uint8Array): ParsedPngMetadata {
   }
 
   try {
-    const { width, height, textChunks } = readPngTextChunks(buf)
     const rawPrompt = textChunks.get('prompt')
     const paramsFallback = parseParametersText(textChunks.get('parameters'))
 
@@ -953,4 +1043,18 @@ export function parsePngMetadata(buf: Uint8Array): ParsedPngMetadata {
       incompatibleReason: 'Image metadata could not be read.',
     }
   }
+}
+
+/** Parse PNG dimensions and ComfyUI generation metadata without throwing on malformed files. */
+export function parsePngMetadata(buf: Uint8Array): ParsedPngMetadata {
+  return parsePngMetadataFromChunks(readPngTextChunks(buf))
+}
+
+/**
+ * Parse PNG dimensions and ComfyUI generation metadata directly from disk by
+ * reading only chunk headers and metadata chunks (seeking past IDAT pixel data).
+ * Rethrows filesystem open/stat errors so callers can retry transient I/O failures.
+ */
+export function parsePngMetadataFromFile(filePath: string): ParsedPngMetadata {
+  return parsePngMetadataFromChunks(readPngTextChunksFromFile(filePath))
 }

@@ -1,5 +1,7 @@
 # ComfyUI Asset Manager
 
+VERY EARLY ALPHA BUILD. EXPECT FREQUENT CHANGES. NOT READY FOR ANYONE ELSE TO USE YET.
+
 An early TanStack Start application for ComfyUI image experiments, promoted from the `comfyui-playground` Workbench spike.
 
 The current `/build-prompt` route loads Anima controls, previews a model/sampler/scheduler matrix as jobs, queues selected jobs, and shows available results while the page is open. It is not yet a persistent image gallery, prompt library, model manager, or integration API. The home page and Storybook still contain starter material.

@@ -47,7 +47,7 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
     When I navigate to "Diagnostics" from the workspace navigation
     Then the system stats show version "fixture-version" and device "Fixture CPU"
 
-  Rule: Multi-facet filters use OR within each facet and AND across facets and search text
+  Rule: Multi-facet and creation-date filters use OR within each facet and AND across facets, date bounds, and search text
 
   Scenario: Combining prompt search with multiple models and samplers matches exact intersections
     Given the output gallery contains these Anima images:
@@ -68,14 +68,80 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
     When I clear the gallery filters
     Then the gallery shows "Showing 4 of 4 images"
 
-  Rule: Clicking a gallery image reloads compatible Anima settings into the right-pane Builder without auto-submitting
+  Scenario: Creation-date presets populate date bounds and manual edits switch to a custom range
+    Given the output gallery contains dated Anima images:
+      | file             | model       | days_ago |
+      | today-run.png    | model-a.sft | 0        |
+      | week-run.png     | model-a.sft | 3        |
+      | fortnight.png    | model-a.sft | 12       |
+      | archive-run.png  | model-a.sft | 45       |
+    And I open the Anima builder for a workflow with known defaults
+    When I select the creation-date preset "Last 7 days" in the gallery filters
+    Then the gallery shows "Showing 2 of 4 images"
+    And the gallery lists images in this order:
+      | file          |
+      | today-run.png |
+      | week-run.png  |
+    And the gallery filter modal shows "Last 7 days" selected with populated date inputs
+    When I set the gallery creation-date "From" filter to 20 days ago
+    Then the gallery shows "Showing 3 of 4 images"
+    And the gallery lists images in this order:
+      | file          |
+      | today-run.png |
+      | week-run.png  |
+      | fortnight.png |
+    And no creation-date preset is selected in the gallery filter modal
+    When I select the creation-date preset "Any time" in the gallery filters
+    Then the gallery shows "Showing 4 of 4 images"
 
-  Scenario: Clicking a compatible Anima image preloads its recorded settings without queueing
+  Scenario: Setting From and To to the same calendar date includes the full local day
+    Given the output gallery contains Anima images at local timestamps:
+      | file           | model       | local_timestamp  |
+      | late-day.png   | model-a.sft | 2026-11-15 22:30 |
+      | next-day.png   | model-a.sft | 2026-11-16 01:00 |
+    And I open the Anima builder for a workflow with known defaults
+    When I set the gallery creation-date range from "2026-11-15" to "2026-11-15"
+    Then the gallery shows "Showing 1 of 2 images"
+    And the gallery lists images in this order:
+      | file         |
+      | late-day.png |
+
+  Scenario: Combining creation date with a facet updates the filter badge and resets with Clear all
+    Given the output gallery contains dated Anima images:
+      | file            | model       | days_ago |
+      | today-a.png     | model-a.sft | 0        |
+      | today-b.png     | model-b.sft | 0        |
+      | old-a.png       | model-a.sft | 15       |
+    And I open the Anima builder for a workflow with known defaults
+    When I filter the gallery by "Base Model" option "model-a.sft" and creation-date preset "Today"
+    Then the gallery Filters button shows badge count 2
+    And the gallery shows "Showing 1 of 3 images"
+    And the gallery lists images in this order:
+      | file        |
+      | today-a.png |
+    When I click "Clear all" in the gallery filter modal
+    Then the gallery shows "Showing 3 of 3 images"
+    And the gallery Filters button shows no badge count
+    And no jobs have been submitted
+
+  Scenario: An inverted creation-date range displays inline guidance and returns zero matches
+    Given the output gallery contains Anima images at local timestamps:
+      | file         | model       | local_timestamp  |
+      | mid-dec.png  | model-a.sft | 2026-12-15 12:00 |
+    And I open the Anima builder for a workflow with known defaults
+    When I set the gallery creation-date range from "2026-12-20" to "2026-12-10" while keeping the filter modal open
+    Then the gallery filter modal shows inverted date range guidance
+    And the gallery shows "Showing 0 of 1 image"
+
+  Rule: Clicking a gallery image while on the Prompt tab reloads compatible settings without auto-submitting
+
+  Scenario: Clicking a compatible Anima image on the Prompt tab preloads its recorded settings without queueing
     Given the output gallery contains these Anima images:
       | file        | model       | sampler | scheduler | steps | positive    | age_seconds |
       | alley.png   | model-b.sft | heun    | karras    | 18    | rainy alley | 60          |
     And I open the Anima builder for a workflow with known defaults
-    When I click the gallery image "alley.png"
+    When I switch to the "Prompt" tab
+    And I click the gallery image "alley.png"
     Then "Positive Prompt" still has the value "rainy alley"
     And "Steps" still has the value "18"
     And the Builder axes are selected as "model-b.sft", "heun", and "karras"
@@ -92,7 +158,10 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
     Then I am asked to confirm replacing unsaved Builder edits
     When I cancel replacing Builder edits
     Then "Positive Prompt" still has the value "My unsaved draft"
-    When I click the gallery image "mountain.png"
+    When I switch to the "Preview" tab
+    Then the image preview shows "mountain.png"
+    When I switch to the "Prompt" tab
+    And I click the gallery image "mountain.png"
     And I confirm replacing Builder edits
     Then "Positive Prompt" still has the value "snowy summit"
     And "Steps" still has the value "19"
@@ -101,7 +170,8 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
   Scenario: Standard ComfyUI and Image Saver PNGs load extracted settings into the active Builder template
     Given the output gallery contains an Image Saver workflow image "legacy-saver.png" with model "model-b.sft", sampler "heun", scheduler "karras", steps 26, and prompt "lantern festival"
     And I open the Anima builder for a workflow with known defaults
-    When I click the gallery image "legacy-saver.png"
+    When I switch to the "Prompt" tab
+    And I click the gallery image "legacy-saver.png"
     Then "Positive Prompt" still has the value "lantern festival"
     And "Steps" still has the value "26"
     And the Builder axes are selected as "model-b.sft", "heun", and "karras"
@@ -112,7 +182,8 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
     Given the output gallery contains a valid Anima image, a non-Anima ComfyUI image, a plain PNG, and a corrupt PNG
     And I open the Anima builder for a workflow with known defaults
     Then the gallery shows "Showing 4 of 4 images"
-    When I click the gallery image "plain-image.png"
+    When I switch to the "Prompt" tab
+    And I click the gallery image "plain-image.png"
     Then the Builder shows incompatible metadata guidance
     And the builder shows the workflow defaults
     And no jobs have been submitted
@@ -122,7 +193,8 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
       | file        | model             | sampler | scheduler | steps | positive      | age_seconds |
       | retired.png | retired-model.sft | euler   | normal    | 24    | vintage watch | 60          |
     And I open the Anima builder for a workflow with known defaults
-    When I click the gallery image "retired.png"
+    When I switch to the "Prompt" tab
+    And I click the gallery image "retired.png"
     Then "Models" still includes "retired-model.sft"
     And the builder warns that "retired-model.sft" is not currently advertised by ComfyUI
     And no jobs have been submitted

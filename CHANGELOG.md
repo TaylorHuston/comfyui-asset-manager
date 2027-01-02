@@ -6,6 +6,30 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-02
+
+### Added
+
+- **Right-pane `Preview` tab (`ImagePreviewPane`):** Displays the selected gallery image resized cleanly to fit the pane without cropping, shows filename and `W × H` dimensions, persists across gallery filters, renders valid metadata-less PNGs with explanation, degrades cleanly on corrupt files, and provides an explicit **Load into Prompt** action protected by unsaved-edit confirmation.
+- **1:1 full-resolution lightbox (`ImageLightbox`):** Clicking the image in `Preview` opens a full-viewport `1:1` native-pixel overlay (centered without upscaling for small images; centered with mouse-drag and native scroll/touch panning for large images), dedicated non-overlapping header bar, keyboard viewport panning (`tabIndex={0}`) with `Tab`/`Shift+Tab` focus containment, and `Esc` / Close / backdrop dismissal with synchronous focus return.
+- **Creation-date filtering:** Added a **Creation date** section inside the Filters modal with presets (**Any time**, **Today**, **Last 7 days**, **Last 30 days**) and inclusive browser-local **From** / **To** date inputs (DST-safe `nextDayStart - 1` upper bound) queried against SQLite's indexed `mtime_ms` column, inline validation for inverted ranges, `+1` badge count, and **Clear all** reset.
+- **Production Docker support:** Added a multi-stage `node:24-slim` `Dockerfile` (non-root `USER node`, self-contained `.output`, built-in `node:sqlite`), `.dockerignore` (excluding local data and nested SQLite files), and public-safe `docker-compose.example.yml` with a read-only ComfyUI output mount and named volume persistence.
+- **Chunk-skipping PNG metadata reader:** Added `parsePngMetadataFromFile()` in `src/lib/png-metadata.ts` to read only PNG chunk headers and metadata chunks (`IHDR`/`tEXt`/`zTXt`/`iTXt`), seeking past `IDAT` pixel payloads during gallery indexing.
+- **Expanded executable BDD coverage:** Added `features/image-preview.feature` (6 scenarios) and creation-date filtering scenarios in `features/gallery.feature` (45 scenarios / 480 steps total).
+
+### Changed
+
+- Reordered and renamed the right-pane tabs to **`Preview` | `Prompt` | `Jobs`** (opening on **`Preview`** by default) with context-aware gallery clicks: browsing on `Preview` or `Jobs` never mutates `Prompt` or triggers overwrite prompts, while clicking on `Prompt` retains direct click-to-load.
+- Added optional controlled `narrowView` / `onNarrowViewChange` props to `WorkspacePanes` so tapping a gallery image on mobile switches directly to the right pane.
+- Stacked the gallery toolbar on narrow/mobile viewports so search takes its own full-width row above `Filters`, sort, and `Refresh`.
+- Added an early-alpha status disclaimer to `README.md`.
+
+### Fixed
+
+- Constrained `PromptForm` grids (`grid-cols-1 min-w-0`), wrapped `"Loaded from"` filenames cleanly for touch screens, and prevented long unbroken filenames in `DialogContent` confirmation dialogs from overflowing mobile viewports.
+- Pinned the Filters modal header and footer inside `max-h-[calc(100dvh-2rem)]` and centered `DialogContent` at `top-[50dvh]` so the top of the filter modal is never cut off on mobile viewports.
+- Reused `?v=${asset.mtimeMs}` cache-busting URLs and `${asset.id}:${asset.mtimeMs}` state keys across `ImagePreviewPane` and `ImageLightbox`.
+
 ## [0.2.0] - 2027-01-02
 
 ### Added

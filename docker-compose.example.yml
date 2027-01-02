@@ -1,0 +1,19 @@
+services:
+  comfyui-asset-manager:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3010:3000"
+    environment:
+      # Must be reachable from both this container and your browser (Preview & Results loads images from this URL).
+      COMFYUI_API_URL: "http://your-comfyui-host:8188"
+      COMFYUI_OUTPUT_DIR: "/comfyui-output"
+      COMFYUI_GALLERY_DB_PATH: "/data/gallery-index.sqlite"
+    volumes:
+      - /path/to/comfyui/output:/comfyui-output:ro
+      - gallery-data:/data
+
+volumes:
+  gallery-data:

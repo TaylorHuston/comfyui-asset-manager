@@ -72,6 +72,8 @@ export function WorkspacePanes({
   splitMinimumWidth = 760,
   orientation = "horizontal",
   dockMobileSwitcher = true,
+  narrowView,
+  onNarrowViewChange,
 }: {
   primary: WorkspacePane
   secondary?: WorkspacePane
@@ -81,6 +83,8 @@ export function WorkspacePanes({
   splitMinimumWidth?: number
   orientation?: "horizontal" | "vertical"
   dockMobileSwitcher?: boolean
+  narrowView?: "primary" | "secondary"
+  onNarrowViewChange?: (view: "primary" | "secondary") => void
 }) {
   if (!secondary) {
     return <SingleWorkspacePane pane={primary} />
@@ -96,6 +100,8 @@ export function WorkspacePanes({
       splitMinimumWidth={splitMinimumWidth}
       orientation={orientation}
       allowMobileDock={dockMobileSwitcher}
+      controlledNarrowView={narrowView}
+      onNarrowViewChange={onNarrowViewChange}
     />
   )
 }
@@ -149,6 +155,8 @@ function SplitWorkspace({
   splitMinimumWidth,
   orientation,
   allowMobileDock,
+  controlledNarrowView,
+  onNarrowViewChange,
 }: {
   primary: WorkspacePane
   secondary: WorkspacePane
@@ -158,6 +166,8 @@ function SplitWorkspace({
   splitMinimumWidth: number
   orientation: "horizontal" | "vertical"
   allowMobileDock: boolean
+  controlledNarrowView?: Exclude<PaneView, "split">
+  onNarrowViewChange?: (view: Exclude<PaneView, "split">) => void
 }) {
   const id = useId()
   const primaryId = `${id}-primary`
@@ -180,8 +190,22 @@ function SplitWorkspace({
   const mobileBarSlot = useWorkspaceMobileBar()
   const [canSplit, setCanSplit] = useState(false)
   const [desktopView, setDesktopView] = useState<PaneView>("split")
-  const [narrowView, setNarrowView] =
+  const [uncontrolledNarrowView, setUncontrolledNarrowView] =
     useState<Exclude<PaneView, "split">>("primary")
+  const narrowView = controlledNarrowView ?? uncontrolledNarrowView
+
+  function setNarrowView(
+    next:
+      | Exclude<PaneView, "split">
+      | ((current: Exclude<PaneView, "split">) => Exclude<PaneView, "split">),
+  ) {
+    const resolved =
+      typeof next === "function" ? next(narrowView) : next
+    if (controlledNarrowView === undefined) {
+      setUncontrolledNarrowView(resolved)
+    }
+    onNarrowViewChange?.(resolved)
+  }
   const [primaryWidth, setPrimaryWidth] = useState<PaneContentWidth>(
     primary.defaultContentWidth ?? "readable"
   )
