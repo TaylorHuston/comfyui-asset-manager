@@ -208,7 +208,12 @@ export default function PromptForm({
           type="button"
           size="comfortable"
           disabled={submitting || runCount === 0}
-          onClick={onQueue}
+          onClick={(e) => {
+            if (e.currentTarget.form && !e.currentTarget.form.reportValidity()) {
+              return
+            }
+            onQueue()
+          }}
         >
           <PlayIcon data-icon="inline-start" aria-hidden="true" />
           {submitting

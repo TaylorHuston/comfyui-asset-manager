@@ -203,7 +203,7 @@ function RouteComponent() {
             <CardTitle>Workflow options</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-1 text-sm">
+            <div className="grid gap-1 text-sm [overflow-wrap:anywhere]">
               <div className="pt-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                 Models:
               </div>
