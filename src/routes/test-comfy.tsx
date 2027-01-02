@@ -1,5 +1,14 @@
+import { useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { createServerFn } from '@tanstack/react-start'
+import { PlayIcon } from 'lucide-react'
+
+import { AppShell } from '@/components/AppShell'
+import { PageFrame } from '@/components/page-frame'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import workflow from '../workflows/anima-base-template.json'
 
 /**
@@ -86,10 +95,6 @@ const getWorkflowOptionsFn = createServerFn({ method: 'GET' }).handler(
 /**
  * Queue a raw API-format workflow on the configured ComfyUI server.
  * Unlike the builder's submit function, this does not patch an Anima template.
- *
- * @param request The server-function request. Its data is the complete workflow.
- * @returns ComfyUI's queue response, including the prompt ID.
- * @throws {Error} No target is configured or validation or submission fails.
  */
 const submitPromptFn = createServerFn({ method: 'POST' })
   .validator((prompt: Record<string, unknown>) => {
@@ -121,7 +126,6 @@ const submitPromptFn = createServerFn({ method: 'POST' })
 
 export const Route = createFileRoute('/test-comfy')({
   component: RouteComponent,
-  /** Load diagnostics in parallel before rendering the page. */
   loader: async () => {
     const [systemStats, modelFolders, workflowOptions] = await Promise.all([
       fetchSystemStatsFn(),
@@ -138,40 +142,102 @@ export const Route = createFileRoute('/test-comfy')({
  */
 function RouteComponent() {
   const { systemStats, workflowOptions } = Route.useLoaderData()
+  const [queueMessage, setQueueMessage] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
   return (
-    <>
-      <div>System Stats: {JSON.stringify(systemStats)}</div>
-      <div>
-        Workflow Options:
-        <div>Models:</div>
-        {workflowOptions.models.map((model) => (
-          <div key={model}>{model}</div>
-        ))}
-        <div>Samplers:</div>
-        {workflowOptions.samplers.map((sampler) => (
-          <div key={sampler}>{sampler}</div>
-        ))}
-        <div>Schedulers:</div>
-        {workflowOptions.schedulers.map((scheduler) => (
-          <div key={scheduler}>{scheduler}</div>
-        ))}
-      </div>
-      <br />
-      <button
-        type="button"
-        className="inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
-        onClick={async () => {
-          try {
-            const { prompt_id } = await submitPromptFn({ data: workflow })
-            console.log('Queued prompt:', prompt_id)
-          } catch (error) {
-            console.error('Could not queue workflow:', error)
-          }
-        }}
+    <AppShell>
+      <PageFrame
+        width="wide"
+        title="ComfyUI diagnostics"
+        description="Inspect server stats and advertised Anima node options without queueing work."
+        actions={
+          <Button
+            type="button"
+            size="comfortable"
+            disabled={submitting}
+            onClick={async () => {
+              setSubmitting(true)
+              setQueueMessage(null)
+              try {
+                const { prompt_id } = await submitPromptFn({ data: workflow })
+                console.log('Queued prompt:', prompt_id)
+                setQueueMessage(`Queued sample workflow (${prompt_id}).`)
+              } catch (error) {
+                console.error('Could not queue workflow:', error)
+                setQueueMessage(
+                  `Error: ${error instanceof Error ? error.message : String(error)}`,
+                )
+              } finally {
+                setSubmitting(false)
+              }
+            }}
+          >
+            <PlayIcon data-icon="inline-start" aria-hidden="true" />
+            Queue workflow
+          </Button>
+        }
       >
-        Queue workflow
-      </button>
-    </>
+        {queueMessage && (
+          <Alert
+            variant={queueMessage.startsWith('Error:') ? 'destructive' : 'default'}
+          >
+            <AlertDescription>{queueMessage}</AlertDescription>
+          </Alert>
+        )}
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between gap-2">
+            <CardTitle>System stats</CardTitle>
+            <Badge variant="secondary">Read-only check</Badge>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto rounded-lg bg-background p-3 font-mono text-xs text-foreground ring-1 ring-border">
+              System Stats: {JSON.stringify(systemStats)}
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Workflow options</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid gap-1 text-sm [overflow-wrap:anywhere]">
+              <div className="pt-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                Models:
+              </div>
+              {workflowOptions.models.map((model) => (
+                <div key={model} className="font-mono text-xs text-foreground">
+                  {model}
+                </div>
+              ))}
+              <div className="pt-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                Samplers:
+              </div>
+              {workflowOptions.samplers.map((sampler) => (
+                <div
+                  key={sampler}
+                  className="font-mono text-xs text-foreground"
+                >
+                  {sampler}
+                </div>
+              ))}
+              <div className="pt-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                Schedulers:
+              </div>
+              {workflowOptions.schedulers.map((scheduler) => (
+                <div
+                  key={scheduler}
+                  className="font-mono text-xs text-foreground"
+                >
+                  {scheduler}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </PageFrame>
+    </AppShell>
   )
 }

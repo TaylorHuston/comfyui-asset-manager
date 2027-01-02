@@ -1,0 +1,344 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/inter";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    /* Shared reading measure for editor and chat columns. */
+    --container-reading: 42rem;
+    --font-sans: 'Inter Variable', sans-serif;
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-divider: var(--sidebar-divider);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-accent-ink: var(--accent-ink);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+    color-scheme: light;
+    --uif-content-gutter: 1.25rem;
+    --uif-inspector-gutter: 1.25rem;
+    --uif-page-inset: 2.5rem;
+    --uif-workspace-inset: 1.5rem;
+    --uif-section-gap: 1.5rem;
+    --uif-control-comfortable: 2rem;
+    --uif-control-touch: 2.75rem;
+    --sidebar-divider: var(--sidebar-border);
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.141 0.005 285.823);
+    /* Subtle surface step keeps borderless cards distinct on light canvas. */
+    --card: color-mix(in srgb, var(--background), var(--muted) 35%);
+    --card-foreground: oklch(0.141 0.005 285.823);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.141 0.005 285.823);
+    --primary: oklch(0.488 0.243 264.376);
+    /* Separately contrast-tested for unfilled text, icons, and data marks. */
+    --accent-ink: var(--primary);
+    --primary-foreground: oklch(0.97 0.014 254.604);
+    --secondary: oklch(0.967 0.001 286.375);
+    --secondary-foreground: oklch(0.21 0.006 285.885);
+    --muted: oklch(0.967 0.001 286.375);
+    --muted-foreground: oklch(0.52 0.016 285.938);
+    --accent: oklch(0.967 0.001 286.375);
+    --accent-foreground: oklch(0.21 0.006 285.885);
+    /* Red 800 keeps destructive text readable on destructive button tints. */
+    --destructive: var(--color-red-800);
+    --border: oklch(0.92 0.004 286.32);
+    /* Non-text control boundaries and focus rings meet 3:1 against light surfaces. */
+    --input: oklch(0.605 0.014 286);
+    --ring: oklch(0.52 0.016 286);
+    --chart-1: oklch(0.871 0.006 286.286);
+    --chart-2: oklch(0.552 0.016 285.938);
+    --chart-3: oklch(0.442 0.017 285.786);
+    --chart-4: oklch(0.37 0.013 285.805);
+    --chart-5: oklch(0.274 0.006 286.033);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.141 0.005 285.823);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: oklch(0.967 0.001 286.375);
+    --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
+    --sidebar-border: oklch(0.92 0.004 286.32);
+    --sidebar-ring: var(--ring);
+}
+
+.dark {
+    color-scheme: dark;
+    --sidebar-divider: color-mix(in oklab, var(--sidebar) 90%, black);
+    --background: oklch(0.141 0.005 285.823);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.21 0.006 285.885);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.21 0.006 285.885);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.424 0.199 265.638);
+    --accent-ink: oklch(0.76 0.13 258);
+    --primary-foreground: oklch(0.97 0.014 254.604);
+    --secondary: oklch(0.274 0.006 286.033);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.274 0.006 286.033);
+    --muted-foreground: oklch(0.705 0.015 286.067);
+    --accent: oklch(0.274 0.006 286.033);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.765 0.165 20);
+    --border: oklch(1 0 0 / 10%);
+    /* Non-text control boundaries and focus rings meet 3:1 against dark surfaces. */
+    --input: oklch(0.56 0.012 286);
+    --ring: oklch(0.68 0.015 286);
+    --chart-1: oklch(0.871 0.006 286.286);
+    --chart-2: oklch(0.552 0.016 285.938);
+    --chart-3: oklch(0.442 0.017 285.786);
+    --chart-4: oklch(0.37 0.013 285.805);
+    --chart-5: oklch(0.274 0.006 286.033);
+    --sidebar: oklch(0.21 0.006 285.885);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: oklch(0.274 0.006 286.033);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: var(--ring);
+}
+
+/* Contrast-checked accent presets (blue is the default above). */
+:root[data-accent="violet"] {
+    --primary: oklch(0.491 0.24 292.581);
+    --primary-foreground: oklch(0.985 0 0);
+    --accent-ink: var(--primary);
+}
+:root.dark[data-accent="violet"] {
+    --primary: oklch(0.491 0.22 292.581);
+    --primary-foreground: oklch(0.985 0 0);
+    --accent-ink: oklch(0.78 0.13 292);
+}
+
+:root[data-accent="emerald"] {
+    --primary: oklch(0.44 0.135 163);
+    --primary-foreground: oklch(0.985 0 0);
+    --accent-ink: var(--primary);
+}
+:root.dark[data-accent="emerald"] {
+    --primary: oklch(0.44 0.135 163);
+    --primary-foreground: oklch(0.985 0 0);
+    --accent-ink: oklch(0.77 0.14 163);
+}
+
+:root[data-accent="rose"] {
+    --primary: oklch(0.49 0.21 15);
+    --primary-foreground: oklch(0.985 0 0);
+    --accent-ink: var(--primary);
+}
+:root.dark[data-accent="rose"] {
+    --primary: oklch(0.48 0.2 15);
+    --primary-foreground: oklch(0.985 0 0);
+    --accent-ink: oklch(0.76 0.15 15);
+}
+
+:root[data-accent="zinc"] {
+    --primary: oklch(0.21 0.006 285.885);
+    --primary-foreground: oklch(0.985 0 0);
+    --accent-ink: var(--primary);
+}
+:root.dark[data-accent="zinc"] {
+    --primary: oklch(0.92 0.004 286.32);
+    --primary-foreground: oklch(0.141 0.005 285.823);
+    --accent-ink: oklch(0.871 0.006 286.286);
+}
+
+/* Optional accent-colored sidebar & app rail surface (leaves main canvas & pane tab bars neutral). */
+:root[data-sidebar-style="accent"] :is(
+  [data-slot="workspace-sidebar"],
+  [data-slot="app-rail"],
+  [data-workspace-drawer]
+) {
+    --sidebar: oklch(from var(--primary) 0.26 calc(c * 0.46) h);
+    --sidebar-foreground: oklch(from var(--primary) 0.96 calc(c * 0.06) h);
+    --sidebar-primary: #ffffff;
+    --sidebar-primary-foreground: var(--sidebar);
+    --sidebar-accent: #ffffff;
+    --sidebar-accent-foreground: oklch(from var(--primary) 0.22 calc(c * 0.35) h);
+    --sidebar-border: oklch(1 0 0 / 14%);
+    --sidebar-divider: oklch(1 0 0 / 12%);
+    --sidebar-ring: oklch(from var(--primary) 0.88 calc(c * 0.25) h);
+    --foreground: var(--sidebar-foreground);
+    --muted-foreground: oklch(from var(--primary) 0.82 calc(c * 0.12) h);
+    --muted: oklch(1 0 0 / 12%);
+    --accent: oklch(1 0 0 / 14%);
+    --accent-foreground: var(--sidebar-foreground);
+    --border: oklch(1 0 0 / 16%);
+    --input: oklch(1 0 0 / 34%);
+    --background: oklch(1 0 0 / 10%);
+    --ring: var(--sidebar-ring);
+}
+
+:root.dark[data-sidebar-style="accent"] :is(
+  [data-slot="workspace-sidebar"],
+  [data-slot="app-rail"],
+  [data-workspace-drawer]
+) {
+    --sidebar: oklch(from var(--primary) 0.21 calc(c * 0.32) h);
+    --sidebar-foreground: oklch(from var(--primary) 0.96 calc(c * 0.05) h);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: oklch(from var(--primary) 0.30 calc(c * 0.45) h);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 12%);
+    --sidebar-divider: oklch(1 0 0 / 10%);
+    --sidebar-ring: var(--accent-ink);
+    --foreground: var(--sidebar-foreground);
+    --muted-foreground: oklch(from var(--primary) 0.78 calc(c * 0.1) h);
+    --muted: oklch(1 0 0 / 10%);
+    --accent: oklch(1 0 0 / 14%);
+    --accent-foreground: var(--sidebar-foreground);
+    --border: oklch(1 0 0 / 14%);
+    --input: oklch(1 0 0 / 30%);
+    --background: oklch(1 0 0 / 8%);
+    --ring: var(--sidebar-ring);
+}
+
+:root.dark[data-accent="zinc"][data-sidebar-style="accent"] :is(
+  [data-slot="workspace-sidebar"],
+  [data-slot="app-rail"],
+  [data-workspace-drawer]
+) {
+    --sidebar: oklch(0.18 0.006 285.885);
+    --sidebar-accent: oklch(0.28 0.006 286.033);
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --uif-content-gutter: 2rem;
+  }
+}
+
+/* Also applies when a consumer installs stock shadcn overlays. */
+@layer utilities {
+  @media (prefers-reduced-motion: reduce) {
+    :is(
+      [data-slot="dialog-content"], [data-slot="dialog-overlay"],
+      [data-slot="alert-dialog-content"], [data-slot="alert-dialog-overlay"],
+      [data-slot="sheet-content"], [data-slot="sheet-overlay"],
+      [data-slot="popover-content"], [data-slot="dropdown-menu-content"],
+      [data-slot="select-content"], [data-slot="tooltip-content"],
+      [data-slot="context-menu-content"], [data-slot="hover-card-content"]
+    ):is([data-open], [data-closed], [data-starting-style], [data-ending-style]) {
+      animation: none;
+      transition: none;
+    }
+  }
+
+  /* Keep a small buffer between adjacent sidebar links even when a consumer installs stock sidebar.tsx (gap-0). */
+  :where([data-slot="workspace-sidebar"], [data-workspace-drawer])
+    [data-sidebar="menu"].gap-0 {
+    gap: 0.25rem;
+  }
+
+  /* Light accent sidebar uses a crisp solid pill for active items and a soft translucent wash on hover. */
+  :root[data-sidebar-style="accent"]:not(.dark)
+    :is([data-slot="workspace-sidebar"], [data-workspace-drawer])
+    :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"])[data-active]:not([data-active="false"]) {
+    box-shadow: 0 1px 2px 0 oklch(0 0 0 / 12%);
+  }
+  :root[data-sidebar-style="accent"]:not(.dark)
+    :is([data-slot="workspace-sidebar"], [data-workspace-drawer])
+    :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]):not([data-active]):hover {
+    background-color: oklch(1 0 0 / 10%);
+    color: var(--sidebar-foreground);
+  }
+  :root[data-sidebar-style="accent"]:not(.dark)
+    :is([data-slot="workspace-sidebar"], [data-workspace-drawer])
+    :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"]):not([data-active]):hover
+    ~ :is([data-sidebar="menu-badge"], [data-sidebar="menu-action"]) {
+    color: var(--sidebar-foreground);
+  }
+  :root[data-sidebar-style="accent"]:not(.dark)
+    :is([data-slot="workspace-sidebar"], [data-workspace-drawer])
+    [data-sidebar="menu-action"]:hover {
+    background-color: oklch(1 0 0 / 14%);
+    color: var(--sidebar-foreground);
+  }
+  :root[data-sidebar-style="accent"]:not(.dark)
+    :is([data-slot="workspace-sidebar"], [data-workspace-drawer])
+    [data-sidebar="menu-sub-button"]:not([data-active]) svg {
+    color: var(--muted-foreground);
+  }
+  :root[data-sidebar-style="accent"]:not(.dark)
+    :is([data-slot="workspace-sidebar"], [data-workspace-drawer])
+    [data-sidebar="menu-sub-button"][data-active]:not([data-active="false"]) svg {
+    color: var(--sidebar-accent-foreground);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  :where([data-slot="workspace-sidebar"], [data-slot="sheet-content"])
+    :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"])[data-active]:not([data-active="false"]) {
+    box-shadow: inset 2px 0 0 var(--accent-ink);
+  }
+  body {
+    @apply bg-background text-foreground;
+    }
+  html {
+    @apply font-sans;
+    }
+  button,
+  a,
+  input,
+  select,
+  textarea,
+  summary,
+  [role="button"],
+  [role="tab"] {
+    touch-action: manipulation;
+    }
+  button:not(:disabled),
+  summary,
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]),
+  [role="checkbox"]:not([aria-disabled="true"]),
+  [role="radio"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+    }
+}

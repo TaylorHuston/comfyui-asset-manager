@@ -15,7 +15,18 @@ Keep this prototype on loopback or within an explicitly authorized trusted setup
 
 ## Checks
 
-With dependencies and an ignored workflow template in place:
+The executable behavior specs in [`features/`](features/) run the real app in Chromium with a synthetic Anima workflow and a loopback-only fake ComfyUI server. They do not need a local workflow, `.env`, or access to a real ComfyUI instance. Use Node 22.12+ (22.x), 24.x, or 26+:
+
+```bash
+npm ci
+npx playwright install chromium
+npm run bdd
+npm run bdd -- features/batch-preview.feature
+```
+
+To run one scenario, append `:<line>` to the feature path. The baseline covers Anima batch preview, submission, and results, plus ComfyUI diagnostics and the explicit sample-workflow action. It does not run live generation.
+
+For the other checks, install dependencies and provide an ignored workflow template:
 
 - `npm run build` builds the application without starting ComfyUI or queueing work.
 - `npm exec -- tsc --noEmit` checks types.
@@ -30,9 +41,10 @@ Use [SourceSpec](.sourcespec/README.md) for local code navigation. Scope queries
 ```bash
 ~/.sourcespec/bin/sourcespec list functions --scope src
 ~/.sourcespec/bin/sourcespec inspect expandBatch --scope src
+~/.sourcespec/bin/sourcespec list behaviors --scope features
 ```
 
-The cache is Git-ignored. The project does not yet have Gherkin features to map, and the graph does not currently map the TanStack Start server functions as HTTP endpoints.
+The cache is Git-ignored. The `src` scope is for application code; the Gherkin specs and browser steps live under `features/`. The graph does not currently map the TanStack Start server functions as HTTP endpoints.
 
 ## License
 
