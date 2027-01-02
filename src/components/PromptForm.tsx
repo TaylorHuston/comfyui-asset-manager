@@ -70,7 +70,7 @@ export default function PromptForm({
   ]
 
   return (
-    <div className="grid gap-5">
+    <div className="grid min-w-0 grid-cols-1 gap-5">
       <div className="flex flex-wrap items-center gap-2.5">
         <Button
           type="button"
@@ -103,8 +103,8 @@ export default function PromptForm({
       {incompatibleNotice && (
         <Alert role="status">
           <AlertCircleIcon aria-hidden="true" />
-          <AlertDescription className="flex items-start justify-between gap-2">
-            <span>
+          <AlertDescription className="flex min-w-0 items-start justify-between gap-2">
+            <span className="min-w-0 [overflow-wrap:anywhere]">
               <span className="font-mono font-medium text-foreground">
                 {incompatibleNotice.filename}
               </span>
@@ -128,28 +128,30 @@ export default function PromptForm({
       )}
 
       {loadedFromFilename && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-xs text-muted-foreground">
-          <span className="truncate">
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-xs text-muted-foreground">
+          <span className="min-w-0 flex-1 truncate" title={loadedFromFilename}>
             Loaded from{' '}
             <span className="font-mono font-medium text-foreground">
               {loadedFromFilename}
             </span>
           </span>
-          <Badge variant="secondary">Loaded in Builder</Badge>
+          <Badge variant="secondary" className="shrink-0">
+            Loaded in Builder
+          </Badge>
         </div>
       )}
 
       {unavailableItems.length > 0 && (
         <Alert variant="destructive" role="status">
           <AlertCircleIcon aria-hidden="true" />
-          <AlertDescription>
+          <AlertDescription className="min-w-0 [overflow-wrap:anywhere]">
             Loaded image references options not currently advertised by ComfyUI:{' '}
             {unavailableItems.join(', ')}.
           </AlertDescription>
         </Alert>
       )}
 
-      <section className="grid gap-4">
+      <section className="grid min-w-0 grid-cols-1 gap-4">
         <h2 className="font-heading text-sm font-semibold text-foreground">
           Generation parameters
         </h2>
@@ -216,11 +218,11 @@ export default function PromptForm({
 
       <Separator />
 
-      <section className="grid gap-4">
+      <section className="grid min-w-0 grid-cols-1 gap-4">
         <h2 className="font-heading text-sm font-semibold text-foreground">
           Prompts &amp; output
         </h2>
-        <div className="grid gap-4">
+        <div className="grid min-w-0 grid-cols-1 gap-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="grid gap-1.5">
               <Label htmlFor={`${id}-fileName`}>File Name</Label>
@@ -280,11 +282,11 @@ export default function PromptForm({
 
       <Separator />
 
-      <section className="grid gap-4">
+      <section className="grid min-w-0 grid-cols-1 gap-4">
         <h2 className="font-heading text-sm font-semibold text-foreground">
           Batch axes
         </h2>
-        <div className="grid gap-4 @xl/builder:grid-cols-3">
+        <div className="grid min-w-0 grid-cols-1 gap-4 @xl/builder:grid-cols-3">
           <MultiSelectList
             label="Models"
             options={models}
