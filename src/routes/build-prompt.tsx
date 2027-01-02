@@ -27,6 +27,11 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { WorkspacePanes } from '@/components/workspace-panes'
+import {
+  getDatePresetRange,
+  parseLocalDateEndMs,
+  parseLocalDateStartMs,
+} from '@/lib/date-range'
 import { expandBatch, extractDefaults } from '@/lib/prompt-utils'
 import {
   checkPromptStatusFn,
@@ -40,6 +45,7 @@ import type {
   AnimaOverrides,
   BatchJob,
   GalleryAsset,
+  GalleryDatePreset,
   GalleryListResult,
   GallerySort,
 } from '@/types'
@@ -182,6 +188,10 @@ function RouteComponent() {
   const [galleryModels, setGalleryModels] = useState<string[]>([])
   const [gallerySamplers, setGallerySamplers] = useState<string[]>([])
   const [gallerySchedulers, setGallerySchedulers] = useState<string[]>([])
+  const [galleryDatePreset, setGalleryDatePreset] =
+    useState<GalleryDatePreset>('any')
+  const [galleryDateFrom, setGalleryDateFrom] = useState('')
+  const [galleryDateTo, setGalleryDateTo] = useState('')
   const [gallerySort, setGallerySort] = useState<GallerySort>('newest')
   const [galleryLoading, setGalleryLoading] = useState(false)
   const [selectedAsset, setSelectedAsset] = useState<GalleryAsset | null>(null)
@@ -206,6 +216,8 @@ function RouteComponent() {
       models?: string[]
       samplers?: string[]
       schedulers?: string[]
+      createdFromMs?: number
+      createdToMs?: number
       sort?: GallerySort
       offset?: number
       append?: boolean
@@ -219,6 +231,9 @@ function RouteComponent() {
           models: opts.models ?? galleryModels,
           samplers: opts.samplers ?? gallerySamplers,
           schedulers: opts.schedulers ?? gallerySchedulers,
+          createdFromMs:
+            opts.createdFromMs ?? parseLocalDateStartMs(galleryDateFrom),
+          createdToMs: opts.createdToMs ?? parseLocalDateEndMs(galleryDateTo),
           sort: opts.sort ?? gallerySort,
           limit: GALLERY_PAGE_SIZE,
           offset: opts.offset ?? 0,
@@ -254,6 +269,8 @@ function RouteComponent() {
       galleryModels,
       gallerySamplers,
       gallerySchedulers,
+      galleryDateFrom,
+      galleryDateTo,
       gallerySearch,
       gallerySort,
     ],
@@ -272,6 +289,8 @@ function RouteComponent() {
     galleryModels,
     gallerySamplers,
     gallerySchedulers,
+    galleryDateFrom,
+    galleryDateTo,
     gallerySort,
     fetchGallery,
   ])
@@ -335,11 +354,37 @@ function RouteComponent() {
     setRightTab('prompt')
   }
 
-  function clearGalleryFilters() {
-    setGallerySearch('')
+  function handleDatePresetChange(
+    preset: Exclude<GalleryDatePreset, 'custom'>,
+  ) {
+    const range = getDatePresetRange(preset)
+    setGalleryDatePreset(preset)
+    setGalleryDateFrom(range.from)
+    setGalleryDateTo(range.to)
+  }
+
+  function handleDateFromChange(next: string) {
+    setGalleryDateFrom(next)
+    setGalleryDatePreset(next || galleryDateTo ? 'custom' : 'any')
+  }
+
+  function handleDateToChange(next: string) {
+    setGalleryDateTo(next)
+    setGalleryDatePreset(galleryDateFrom || next ? 'custom' : 'any')
+  }
+
+  function clearModalFilters() {
     setGalleryModels([])
     setGallerySamplers([])
     setGallerySchedulers([])
+    setGalleryDatePreset('any')
+    setGalleryDateFrom('')
+    setGalleryDateTo('')
+  }
+
+  function clearGalleryFilters() {
+    setGallerySearch('')
+    clearModalFilters()
   }
 
   const overrides: AnimaOverrides = Object.fromEntries(
@@ -551,6 +596,9 @@ function RouteComponent() {
                     selectedModels={galleryModels}
                     selectedSamplers={gallerySamplers}
                     selectedSchedulers={gallerySchedulers}
+                    datePreset={galleryDatePreset}
+                    dateFrom={galleryDateFrom}
+                    dateTo={galleryDateTo}
                     sort={gallerySort}
                     loading={galleryLoading}
                     selectedAssetId={selectedAsset?.id ?? null}
@@ -558,8 +606,12 @@ function RouteComponent() {
                     onModelsChange={setGalleryModels}
                     onSamplersChange={setGallerySamplers}
                     onSchedulersChange={setGallerySchedulers}
+                    onDatePresetChange={handleDatePresetChange}
+                    onDateFromChange={handleDateFromChange}
+                    onDateToChange={handleDateToChange}
                     onSortChange={setGallerySort}
                     onClearFilters={clearGalleryFilters}
+                    onClearModalFilters={clearModalFilters}
                     onRescan={() =>
                       void fetchGallery({
                         offset: 0,

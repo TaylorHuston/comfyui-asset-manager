@@ -90,11 +90,15 @@ export type GalleryFacets = {
 
 export type GallerySort = 'newest' | 'oldest'
 
+export type GalleryDatePreset = 'any' | 'today' | '7d' | '30d' | 'custom'
+
 export type GalleryQuery = {
   search?: string
   models?: string[]
   samplers?: string[]
   schedulers?: string[]
+  createdFromMs?: number
+  createdToMs?: number
   sort?: GallerySort
   limit?: number
   offset?: number
