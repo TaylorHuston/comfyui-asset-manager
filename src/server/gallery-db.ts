@@ -4,9 +4,10 @@ import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import {
   isPngBuffer,
-  parsePngMetadata,
+  parsePngMetadataFromFile,
   PNG_METADATA_PARSER_VERSION,
 } from '../lib/png-metadata'
+import type { ParsedPngMetadata } from '../lib/png-metadata'
 import type {
   GalleryAsset,
   GalleryFacets,
@@ -326,6 +327,9 @@ export function scanGalleryDirectory(): {
   `)
   const deleteStmt = db.prepare('DELETE FROM assets WHERE rel_path = ?')
 
+  const startedAt = Date.now()
+  let parsedCount = 0
+
   db.exec('BEGIN')
   try {
     if (rootChanged) {
@@ -343,14 +347,14 @@ export function scanGalleryDirectory(): {
         continue
       }
 
-      let buffer: Buffer
+      let meta: ParsedPngMetadata
       try {
-        buffer = fs.readFileSync(file.fullPath)
+        meta = parsePngMetadataFromFile(file.fullPath)
       } catch {
         // Leave existing row untouched and retry on the next refresh if a read fails transiently.
         continue
       }
-      const meta = parsePngMetadata(buffer)
+      parsedCount += 1
 
       upsertStmt.run(
         makeAssetId(file.relPath),
@@ -390,6 +394,12 @@ export function scanGalleryDirectory(): {
   } catch (err) {
     db.exec('ROLLBACK')
     throw err
+  }
+
+  if (parsedCount > 0) {
+    console.info(
+      `[gallery] Indexed ${parsedCount}/${files.length} PNGs in ${Date.now() - startedAt}ms`,
+    )
   }
 
   lastScannedKey = `${getDbPath()}::${rootReal}`

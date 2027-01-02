@@ -106,7 +106,7 @@ export function GalleryPane({
   }
 
   return (
-    <div className="grid gap-4">
+    <div className="grid min-w-0 grid-cols-1 gap-4">
       {gallery.error && (
         <Alert variant="destructive" role="alert">
           <AlertCircleIcon aria-hidden="true" />
@@ -114,9 +114,9 @@ export function GalleryPane({
         </Alert>
       )}
 
-      <div className="grid gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-48 flex-1">
+      <div className="grid min-w-0 grid-cols-1 gap-2.5">
+        <div className="flex flex-col gap-2 @lg/gallery:flex-row @lg/gallery:items-center">
+          <div className="relative w-full min-w-0 @lg/gallery:flex-1">
             <SearchIcon
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
@@ -131,51 +131,53 @@ export function GalleryPane({
             />
           </div>
 
-          <Button
-            type="button"
-            variant={activeFacetCount > 0 ? 'secondary' : 'outline'}
-            size="sm"
-            onClick={() => setFiltersOpen(true)}
-          >
-            <SlidersHorizontalIcon data-icon="inline-start" aria-hidden="true" />
-            Filters
-            {activeFacetCount > 0 && (
-              <Badge variant="default" className="ml-0.5 tabular-nums">
-                {activeFacetCount}
-              </Badge>
-            )}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2 @lg/gallery:shrink-0">
+            <Button
+              type="button"
+              variant={activeFacetCount > 0 ? 'secondary' : 'outline'}
+              size="sm"
+              onClick={() => setFiltersOpen(true)}
+            >
+              <SlidersHorizontalIcon data-icon="inline-start" aria-hidden="true" />
+              Filters
+              {activeFacetCount > 0 && (
+                <Badge variant="default" className="ml-0.5 tabular-nums">
+                  {activeFacetCount}
+                </Badge>
+              )}
+            </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              onSortChange(sort === 'newest' ? 'oldest' : 'newest')
-            }
-          >
-            {sort === 'newest' ? (
-              <ArrowDownWideNarrowIcon data-icon="inline-start" aria-hidden="true" />
-            ) : (
-              <ArrowUpNarrowWideIcon data-icon="inline-start" aria-hidden="true" />
-            )}
-            {sort === 'newest' ? 'Newest first' : 'Oldest first'}
-          </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                onSortChange(sort === 'newest' ? 'oldest' : 'newest')
+              }
+            >
+              {sort === 'newest' ? (
+                <ArrowDownWideNarrowIcon data-icon="inline-start" aria-hidden="true" />
+              ) : (
+                <ArrowUpNarrowWideIcon data-icon="inline-start" aria-hidden="true" />
+              )}
+              {sort === 'newest' ? 'Newest first' : 'Oldest first'}
+            </Button>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={loading}
-            onClick={onRescan}
-          >
-            <RefreshCwIcon
-              data-icon="inline-start"
-              aria-hidden="true"
-              className={loading ? 'animate-spin' : undefined}
-            />
-            Refresh
-          </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={loading}
+              onClick={onRescan}
+            >
+              <RefreshCwIcon
+                data-icon="inline-start"
+                aria-hidden="true"
+                className={loading ? 'animate-spin' : undefined}
+              />
+              Refresh
+            </Button>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

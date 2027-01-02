@@ -594,7 +594,7 @@ function RouteComponent() {
                 </PaneTabBar>
                 <TabsContent
                   value="builder"
-                  className="@container/builder min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--uif-inspector-gutter)] py-5"
+                  className="@container/builder min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-[var(--uif-inspector-gutter)] py-5"
                 >
                   <PromptForm
                     form={form}
@@ -717,7 +717,7 @@ function RouteComponent() {
             <DialogTitle>Replace unsaved Builder edits?</DialogTitle>
             <DialogDescription>
               You have unsaved changes in the Prompt Builder. Loading{' '}
-              <span className="font-mono text-foreground">
+              <span className="font-mono text-foreground [overflow-wrap:anywhere]">
                 {pendingOverwriteAsset?.filename}
               </span>{' '}
               will replace your current form values without queueing a job.
