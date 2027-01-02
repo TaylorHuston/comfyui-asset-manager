@@ -105,13 +105,15 @@ export function buildAnimaPrompt(overrides = {}) {
 export function writeFixturePng(
   outputDir,
   relPath,
-  { prompt, rawBuffer, mtimeSeconds } = {},
+  { prompt, rawBuffer, mtimeSeconds, width, height } = {},
 ) {
   const fullPath = path.join(outputDir, relPath)
   fs.mkdirSync(path.dirname(fullPath), { recursive: true })
   const buffer =
     rawBuffer ??
     buildSyntheticPng({
+      width,
+      height,
       textChunks: prompt ? { prompt: JSON.stringify(prompt) } : {},
     })
   fs.writeFileSync(fullPath, buffer)

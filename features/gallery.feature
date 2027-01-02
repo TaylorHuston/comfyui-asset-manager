@@ -68,14 +68,15 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
     When I clear the gallery filters
     Then the gallery shows "Showing 4 of 4 images"
 
-  Rule: Clicking a gallery image reloads compatible Anima settings into the right-pane Builder without auto-submitting
+  Rule: Clicking a gallery image while on the Prompt tab reloads compatible settings without auto-submitting
 
-  Scenario: Clicking a compatible Anima image preloads its recorded settings without queueing
+  Scenario: Clicking a compatible Anima image on the Prompt tab preloads its recorded settings without queueing
     Given the output gallery contains these Anima images:
       | file        | model       | sampler | scheduler | steps | positive    | age_seconds |
       | alley.png   | model-b.sft | heun    | karras    | 18    | rainy alley | 60          |
     And I open the Anima builder for a workflow with known defaults
-    When I click the gallery image "alley.png"
+    When I switch to the "Prompt" tab
+    And I click the gallery image "alley.png"
     Then "Positive Prompt" still has the value "rainy alley"
     And "Steps" still has the value "18"
     And the Builder axes are selected as "model-b.sft", "heun", and "karras"
@@ -92,7 +93,10 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
     Then I am asked to confirm replacing unsaved Builder edits
     When I cancel replacing Builder edits
     Then "Positive Prompt" still has the value "My unsaved draft"
-    When I click the gallery image "mountain.png"
+    When I switch to the "Preview" tab
+    Then the image preview shows "mountain.png"
+    When I switch to the "Prompt" tab
+    And I click the gallery image "mountain.png"
     And I confirm replacing Builder edits
     Then "Positive Prompt" still has the value "snowy summit"
     And "Steps" still has the value "19"
@@ -101,7 +105,8 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
   Scenario: Standard ComfyUI and Image Saver PNGs load extracted settings into the active Builder template
     Given the output gallery contains an Image Saver workflow image "legacy-saver.png" with model "model-b.sft", sampler "heun", scheduler "karras", steps 26, and prompt "lantern festival"
     And I open the Anima builder for a workflow with known defaults
-    When I click the gallery image "legacy-saver.png"
+    When I switch to the "Prompt" tab
+    And I click the gallery image "legacy-saver.png"
     Then "Positive Prompt" still has the value "lantern festival"
     And "Steps" still has the value "26"
     And the Builder axes are selected as "model-b.sft", "heun", and "karras"
@@ -112,7 +117,8 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
     Given the output gallery contains a valid Anima image, a non-Anima ComfyUI image, a plain PNG, and a corrupt PNG
     And I open the Anima builder for a workflow with known defaults
     Then the gallery shows "Showing 4 of 4 images"
-    When I click the gallery image "plain-image.png"
+    When I switch to the "Prompt" tab
+    And I click the gallery image "plain-image.png"
     Then the Builder shows incompatible metadata guidance
     And the builder shows the workflow defaults
     And no jobs have been submitted
@@ -122,7 +128,8 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
       | file        | model             | sampler | scheduler | steps | positive      | age_seconds |
       | retired.png | retired-model.sft | euler   | normal    | 24    | vintage watch | 60          |
     And I open the Anima builder for a workflow with known defaults
-    When I click the gallery image "retired.png"
+    When I switch to the "Prompt" tab
+    And I click the gallery image "retired.png"
     Then "Models" still includes "retired-model.sft"
     And the builder warns that "retired-model.sft" is not currently advertised by ComfyUI
     And no jobs have been submitted
