@@ -221,12 +221,17 @@ function RouteComponent() {
         onSubmit={(e) => e.preventDefault()}
         className="flex h-full min-h-0 flex-1 flex-col"
       >
+        {statusAlert && (
+          <div className="shrink-0 border-b border-border bg-background px-[var(--uif-content-gutter)] py-2.5">
+            {statusAlert}
+          </div>
+        )}
         <WorkspacePanes
           defaultSplit={[54, 46]}
           minSizes={[340, 300]}
           primary={{
             label: 'Prompt Builder',
-            content: ({ action, isLeadingEdge, canSplit }) => (
+            content: ({ action, isLeadingEdge }) => (
               <Tabs
                 defaultValue="builder"
                 className="flex h-full min-h-0 flex-1 flex-col gap-0"
@@ -243,31 +248,28 @@ function RouteComponent() {
                   value="builder"
                   className="@container/builder min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--uif-content-gutter)] py-5"
                 >
-                  <div className="grid gap-5">
-                    {!canSplit && statusAlert}
-                    <PromptForm
-                      form={form}
-                      options={options}
-                      selectedModels={selectedModels}
-                      selectedSamplers={selectedSamplers}
-                      selectedSchedulers={selectedSchedulers}
-                      runCount={runs.length}
-                      submitting={submitting}
-                      onUpdateField={updateField}
-                      onModelsChange={setSelectedModels}
-                      onSamplersChange={setSelectedSamplers}
-                      onSchedulersChange={setSelectedSchedulers}
-                      onQueue={handleQueueClick}
-                      onReset={resetDefaults}
-                    />
-                  </div>
+                  <PromptForm
+                    form={form}
+                    options={options}
+                    selectedModels={selectedModels}
+                    selectedSamplers={selectedSamplers}
+                    selectedSchedulers={selectedSchedulers}
+                    runCount={runs.length}
+                    submitting={submitting}
+                    onUpdateField={updateField}
+                    onModelsChange={setSelectedModels}
+                    onSamplersChange={setSelectedSamplers}
+                    onSchedulersChange={setSelectedSchedulers}
+                    onQueue={handleQueueClick}
+                    onReset={resetDefaults}
+                  />
                 </TabsContent>
               </Tabs>
             ),
           }}
           secondary={{
             label: 'Preview & Results',
-            content: ({ action, isLeadingEdge, canSplit }) => (
+            content: ({ action, isLeadingEdge }) => (
               <Tabs
                 defaultValue="preview"
                 className="flex h-full min-h-0 flex-1 flex-col gap-0"
@@ -291,7 +293,6 @@ function RouteComponent() {
                   className="@container/results min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--uif-inspector-gutter)] py-5"
                 >
                   <div className="grid gap-5">
-                    {canSplit && statusAlert}
 
                     {jobs.length > 0 && (
                       <section className="grid gap-3">

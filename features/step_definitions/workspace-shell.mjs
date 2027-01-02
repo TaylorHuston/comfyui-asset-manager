@@ -359,6 +359,10 @@ When(
   },
 )
 
+When('the OS color scheme switches to light before reload', async function () {
+  await this.page.emulateMedia({ colorScheme: 'light' })
+})
+
 When('I reload the workspace', async function () {
   await this.page.reload()
   await this.page
@@ -379,5 +383,15 @@ Then(
       accent: 'violet',
       sidebarStyle: 'accent',
     })
+    await this.page
+      .getByRole('button', { name: 'Appearance', exact: true })
+      .click()
+    assert.equal(
+      await this.page
+        .getByRole('button', { name: 'Dark', exact: true })
+        .getAttribute('aria-pressed'),
+      'true',
+    )
+    await this.page.keyboard.press('Escape')
   },
 )

@@ -43,17 +43,33 @@ Feature: Navigate and customize the ComfyUI workspace shell
 
   Scenario: Toggling the desktop sidebar preserves queued results and builder controls
     Given I open the Anima builder for a workflow with known defaults
-    When I select "model-b.sft" under "Models"
+    When I select "heun" under "Samplers"
     And I queue the 2 previewed jobs
     Then the builder reports 2 jobs queued
     And the sidebar summary shows 2 planned jobs and "0 / 2" results
+    When ComfyUI finishes job 1 with these images:
+      | filename          | subfolder | type   |
+      | sidebar-check.png | temp      | output |
+    And ComfyUI reports that job 2 failed
+    Then the builder shows 1 of 2 jobs complete
+    And the job using "euler / normal" shows the loaded image "sidebar-check.png"
+    And the job using "heun / normal" shows an execution error
     When I collapse the desktop sidebar
     Then the builder reports 2 jobs queued
-    And "Models" still includes "model-b.sft"
+    And the job using "euler / normal" shows the loaded image "sidebar-check.png"
+    And the job using "heun / normal" still shows an execution error
+    And "Samplers" still includes "heun"
     When I navigate to "Diagnostics" from the top navigation bar
     Then the desktop sidebar remains collapsed
     When I expand the desktop sidebar
     Then the workspace navigation lists only "Builder" and "Diagnostics"
+
+  Scenario: Queue rejections remain visible when Prompt Builder is maximized on desktop
+    Given ComfyUI will reject job 1
+    And I open the Anima builder for a workflow with known defaults
+    When I maximize the "Prompt Builder" pane
+    And I click the "Queue 1 job" button
+    Then the submission rejection is visible in the active builder pane
 
   Scenario: Narrow viewports switch panes without overflow, keep edits, and surface queue errors
     Given a narrow mobile viewport
@@ -69,6 +85,8 @@ Feature: Navigate and customize the ComfyUI workspace shell
     And "Models" still includes "model-a.sft"
     And "Models" still includes "model-b.sft"
     When I click the "Queue 2 jobs" button
+    Then the submission rejection is visible in the active builder pane
+    When I switch to the "Preview & Results" pane on mobile
     Then the submission rejection is visible in the active builder pane
     When I open the mobile sidebar drawer and navigate to "Diagnostics"
     Then the system stats show version "fixture-version" and device "Fixture CPU"
@@ -91,5 +109,6 @@ Feature: Navigate and customize the ComfyUI workspace shell
     And the Appearance dialog defaults to System mode, Blue accent, and Neutral sidebar
     And the Appearance dialog remains scrollable within a short viewport
     When I select Dark mode, Violet accent, and Accent sidebar in the Appearance dialog
+    And the OS color scheme switches to light before reload
     And I reload the workspace
     Then Dark mode, Violet accent, and Accent sidebar remain active

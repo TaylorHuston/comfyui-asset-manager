@@ -91,7 +91,7 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
           props.className
         )}
       >
-        {frame?.hasOuterChrome && <SkipToMainLink />}
+        {!frame?.hasOuterChrome && <SkipToMainLink />}
         <main
           id="workspace-main"
           tabIndex={-1}
@@ -217,7 +217,7 @@ function WorkspaceFrameInner({
       data-slot="workspace-frame"
       className="flex min-h-0 min-w-0 flex-1 overflow-hidden bg-background"
     >
-      <SkipToMainLink />
+      {!frame?.hasOuterChrome && <SkipToMainLink />}
 
       {!isMobile && (
         <aside
