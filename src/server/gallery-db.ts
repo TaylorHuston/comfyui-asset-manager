@@ -525,6 +525,22 @@ export function queryGallery(
     params.push(...schedulers)
   }
 
+  if (
+    typeof query.createdFromMs === 'number' &&
+    Number.isFinite(query.createdFromMs)
+  ) {
+    clauses.push('mtime_ms >= ?')
+    params.push(Math.trunc(query.createdFromMs))
+  }
+
+  if (
+    typeof query.createdToMs === 'number' &&
+    Number.isFinite(query.createdToMs)
+  ) {
+    clauses.push('mtime_ms <= ?')
+    params.push(Math.trunc(query.createdToMs))
+  }
+
   const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : ''
   const orderSql =
     query.sort === 'oldest'

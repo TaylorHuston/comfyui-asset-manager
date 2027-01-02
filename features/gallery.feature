@@ -47,7 +47,7 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
     When I navigate to "Diagnostics" from the workspace navigation
     Then the system stats show version "fixture-version" and device "Fixture CPU"
 
-  Rule: Multi-facet filters use OR within each facet and AND across facets and search text
+  Rule: Multi-facet and creation-date filters use OR within each facet and AND across facets, date bounds, and search text
 
   Scenario: Combining prompt search with multiple models and samplers matches exact intersections
     Given the output gallery contains these Anima images:
@@ -67,6 +67,71 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
       | studio-a.png |
     When I clear the gallery filters
     Then the gallery shows "Showing 4 of 4 images"
+
+  Scenario: Creation-date presets populate date bounds and manual edits switch to a custom range
+    Given the output gallery contains dated Anima images:
+      | file             | model       | days_ago |
+      | today-run.png    | model-a.sft | 0        |
+      | week-run.png     | model-a.sft | 3        |
+      | fortnight.png    | model-a.sft | 12       |
+      | archive-run.png  | model-a.sft | 45       |
+    And I open the Anima builder for a workflow with known defaults
+    When I select the creation-date preset "Last 7 days" in the gallery filters
+    Then the gallery shows "Showing 2 of 4 images"
+    And the gallery lists images in this order:
+      | file          |
+      | today-run.png |
+      | week-run.png  |
+    And the gallery filter modal shows "Last 7 days" selected with populated date inputs
+    When I set the gallery creation-date "From" filter to 20 days ago
+    Then the gallery shows "Showing 3 of 4 images"
+    And the gallery lists images in this order:
+      | file          |
+      | today-run.png |
+      | week-run.png  |
+      | fortnight.png |
+    And no creation-date preset is selected in the gallery filter modal
+    When I select the creation-date preset "Any time" in the gallery filters
+    Then the gallery shows "Showing 4 of 4 images"
+
+  Scenario: Setting From and To to the same calendar date includes the full local day
+    Given the output gallery contains Anima images at local timestamps:
+      | file           | model       | local_timestamp  |
+      | late-day.png   | model-a.sft | 2026-11-15 22:30 |
+      | next-day.png   | model-a.sft | 2026-11-16 01:00 |
+    And I open the Anima builder for a workflow with known defaults
+    When I set the gallery creation-date range from "2026-11-15" to "2026-11-15"
+    Then the gallery shows "Showing 1 of 2 images"
+    And the gallery lists images in this order:
+      | file         |
+      | late-day.png |
+
+  Scenario: Combining creation date with a facet updates the filter badge and resets with Clear all
+    Given the output gallery contains dated Anima images:
+      | file            | model       | days_ago |
+      | today-a.png     | model-a.sft | 0        |
+      | today-b.png     | model-b.sft | 0        |
+      | old-a.png       | model-a.sft | 15       |
+    And I open the Anima builder for a workflow with known defaults
+    When I filter the gallery by "Base Model" option "model-a.sft" and creation-date preset "Today"
+    Then the gallery Filters button shows badge count 2
+    And the gallery shows "Showing 1 of 3 images"
+    And the gallery lists images in this order:
+      | file        |
+      | today-a.png |
+    When I click "Clear all" in the gallery filter modal
+    Then the gallery shows "Showing 3 of 3 images"
+    And the gallery Filters button shows no badge count
+    And no jobs have been submitted
+
+  Scenario: An inverted creation-date range displays inline guidance and returns zero matches
+    Given the output gallery contains Anima images at local timestamps:
+      | file         | model       | local_timestamp  |
+      | mid-dec.png  | model-a.sft | 2026-12-15 12:00 |
+    And I open the Anima builder for a workflow with known defaults
+    When I set the gallery creation-date range from "2026-12-20" to "2026-12-10" while keeping the filter modal open
+    Then the gallery filter modal shows inverted date range guidance
+    And the gallery shows "Showing 0 of 1 image"
 
   Rule: Clicking a gallery image while on the Prompt tab reloads compatible settings without auto-submitting
 

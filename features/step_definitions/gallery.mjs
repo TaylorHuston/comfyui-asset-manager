@@ -15,6 +15,97 @@ function hashFile(filePath) {
   return crypto.createHash('sha256').update(fs.readFileSync(filePath)).digest('hex')
 }
 
+function formatLocalDate(date) {
+  const year = String(date.getFullYear()).padStart(4, '0')
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+async function openFilterModal(page) {
+  const dialog = page.getByRole('dialog', {
+    name: 'Filter gallery',
+    exact: true,
+  })
+  if (await dialog.isVisible()) return dialog
+  await page.getByRole('button', { name: /^Filters/ }).click()
+  await dialog.waitFor({ state: 'visible' })
+  return dialog
+}
+
+async function closeFilterModal(dialog) {
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click()
+  await dialog.waitFor({ state: 'hidden' })
+}
+
+Given(
+  'the output gallery contains dated Anima images:',
+  function (imagesTable) {
+    const now = new Date()
+    const baseNoon = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate(),
+      12,
+      0,
+      0,
+      0,
+    )
+    const rows = imagesTable.hashes()
+    rows.forEach((row, index) => {
+      const daysAgo = Number(row.days_ago ?? 0)
+      const dt = new Date(
+        baseNoon.getFullYear(),
+        baseNoon.getMonth(),
+        baseNoon.getDate() - daysAgo,
+        12,
+        0,
+        Math.max(0, 50 - index),
+        0,
+      )
+      const prompt = buildAnimaPrompt({
+        model: row.model ?? 'model-a.sft',
+        positive: row.positive ?? row.file,
+      })
+      writeFixturePng(this.galleryOutputDir, row.file, {
+        prompt,
+        mtimeSeconds: Math.floor(dt.getTime() / 1000),
+      })
+    })
+  },
+)
+
+Given(
+  'the output gallery contains Anima images at local timestamps:',
+  function (imagesTable) {
+    for (const row of imagesTable.hashes()) {
+      const match = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(
+        row.local_timestamp.trim(),
+      )
+      if (!match) {
+        throw new Error(`Invalid local_timestamp: ${row.local_timestamp}`)
+      }
+      const dt = new Date(
+        Number(match[1]),
+        Number(match[2]) - 1,
+        Number(match[3]),
+        Number(match[4]),
+        Number(match[5]),
+        0,
+        0,
+      )
+      const prompt = buildAnimaPrompt({
+        model: row.model ?? 'model-a.sft',
+        positive: row.file,
+      })
+      writeFixturePng(this.galleryOutputDir, row.file, {
+        prompt,
+        mtimeSeconds: Math.floor(dt.getTime() / 1000),
+      })
+    }
+  },
+)
+
 Given(
   'the output gallery contains these Anima images:',
   function (imagesTable) {
@@ -332,6 +423,145 @@ When('I clear the gallery filters', async function () {
     .first()
     .click()
 })
+
+When(
+  'I select the creation-date preset {string} in the gallery filters',
+  async function (presetLabel) {
+    const dialog = await openFilterModal(this.page)
+    await dialog
+      .getByRole('button', { name: presetLabel, exact: true })
+      .click()
+    await closeFilterModal(dialog)
+  },
+)
+
+Then(
+  'the gallery filter modal shows {string} selected with populated date inputs',
+  async function (presetLabel) {
+    const dialog = await openFilterModal(this.page)
+    const presetBtn = dialog.getByRole('button', {
+      name: presetLabel,
+      exact: true,
+    })
+    assert.equal(await presetBtn.getAttribute('aria-pressed'), 'true')
+    const fromVal = await dialog.getByLabel('From', { exact: true }).inputValue()
+    const toVal = await dialog.getByLabel('To', { exact: true }).inputValue()
+    assert.match(fromVal, /^\d{4}-\d{2}-\d{2}$/)
+    assert.match(toVal, /^\d{4}-\d{2}-\d{2}$/)
+    await closeFilterModal(dialog)
+  },
+)
+
+When(
+  'I set the gallery creation-date {string} filter to {int} days ago',
+  async function (fieldLabel, daysAgo) {
+    const now = new Date()
+    const target = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      now.getDate() - daysAgo,
+    )
+    const dialog = await openFilterModal(this.page)
+    await dialog
+      .getByLabel(fieldLabel, { exact: true })
+      .fill(formatLocalDate(target))
+    await closeFilterModal(dialog)
+  },
+)
+
+Then(
+  'no creation-date preset is selected in the gallery filter modal',
+  async function () {
+    const dialog = await openFilterModal(this.page)
+    for (const label of ['Any time', 'Today', 'Last 7 days', 'Last 30 days']) {
+      const pressed = await dialog
+        .getByRole('button', { name: label, exact: true })
+        .getAttribute('aria-pressed')
+      assert.equal(
+        pressed,
+        'false',
+        `Expected preset "${label}" not to be pressed`,
+      )
+    }
+    await closeFilterModal(dialog)
+  },
+)
+
+When(
+  'I set the gallery creation-date range from {string} to {string}',
+  async function (fromDate, toDate) {
+    const dialog = await openFilterModal(this.page)
+    await dialog.getByLabel('From', { exact: true }).fill(fromDate)
+    await dialog.getByLabel('To', { exact: true }).fill(toDate)
+    await closeFilterModal(dialog)
+  },
+)
+
+When(
+  'I set the gallery creation-date range from {string} to {string} while keeping the filter modal open',
+  async function (fromDate, toDate) {
+    const dialog = await openFilterModal(this.page)
+    await dialog.getByLabel('From', { exact: true }).fill(fromDate)
+    await dialog.getByLabel('To', { exact: true }).fill(toDate)
+  },
+)
+
+Then(
+  'the gallery filter modal shows inverted date range guidance',
+  async function () {
+    const dialog = this.page.getByRole('dialog', {
+      name: 'Filter gallery',
+      exact: true,
+    })
+    await dialog
+      .getByText('Start date must be on or before end date.', { exact: true })
+      .waitFor({ state: 'visible' })
+    await closeFilterModal(dialog)
+  },
+)
+
+When(
+  'I filter the gallery by {string} option {string} and creation-date preset {string}',
+  async function (facet, option, presetLabel) {
+    const dialog = await openFilterModal(this.page)
+    const group = dialog.locator('fieldset').filter({
+      has: this.page
+        .locator('legend')
+        .filter({ hasText: new RegExp(`^${facet} \\(`) }),
+    })
+    await group.getByRole('checkbox', { name: option, exact: true }).check()
+    await dialog
+      .getByRole('button', { name: presetLabel, exact: true })
+      .click()
+    await closeFilterModal(dialog)
+  },
+)
+
+Then(
+  'the gallery Filters button shows badge count {int}',
+  async function (count) {
+    const button = this.page.getByRole('button', { name: /^Filters/ })
+    await button
+      .getByText(String(count), { exact: true })
+      .waitFor({ state: 'visible' })
+  },
+)
+
+Then('the gallery Filters button shows no badge count', async function () {
+  const button = this.page.getByRole('button', { name: /^Filters/ })
+  assert.equal((await button.innerText()).trim(), 'Filters')
+})
+
+When(
+  'I click {string} in the gallery filter modal',
+  async function (buttonLabel) {
+    const dialog = await openFilterModal(this.page)
+    await dialog
+      .getByRole('button', { name: buttonLabel, exact: true })
+      .click()
+    await closeFilterModal(dialog)
+  },
+)
 
 When('I click the gallery image {string}', async function (filename) {
   await this.page
