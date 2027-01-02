@@ -14,7 +14,6 @@ import { PaneTabBar } from '@/components/pane-tabs'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -23,6 +22,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { WorkspacePanes } from '@/components/workspace-panes'
 import { expandBatch, extractDefaults } from '@/lib/prompt-utils'
@@ -683,19 +683,21 @@ function RouteComponent() {
                       </section>
                     )}
 
-                    <Card>
-                      <CardHeader className="flex flex-row items-center justify-between gap-2">
-                        <CardTitle className="text-sm">Batch preview</CardTitle>
+                    {jobs.length > 0 && <Separator />}
+
+                    <section className="grid gap-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="font-heading text-sm font-semibold text-foreground">
+                          Batch preview
+                        </h2>
                         <Badge variant="secondary" className="tabular-nums">
                           {runs.length} {runs.length === 1 ? 'job' : 'jobs'}
                         </Badge>
-                      </CardHeader>
-                      <CardContent>
-                        <pre className="max-h-96 overflow-auto rounded-lg bg-background p-3 font-mono text-xs text-foreground ring-1 ring-border">
-                          {JSON.stringify(runs, null, 2)}
-                        </pre>
-                      </CardContent>
-                    </Card>
+                      </div>
+                      <pre className="max-h-96 overflow-auto rounded-lg bg-card p-3 font-mono text-xs text-foreground">
+                        {JSON.stringify(runs, null, 2)}
+                      </pre>
+                    </section>
                   </div>
                 </TabsContent>
               </Tabs>

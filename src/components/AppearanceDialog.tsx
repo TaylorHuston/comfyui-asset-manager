@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 
 const modeOptions = [
@@ -155,10 +156,10 @@ export function AppearanceDialog({
                     aria-pressed={active}
                     onClick={() => setSidebarStyle(option.value)}
                     className={cn(
-                      'grid gap-0.5 rounded-lg border p-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'grid gap-0.5 rounded-lg p-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       active
-                        ? 'border-primary bg-primary/5 text-foreground'
-                        : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                        ? 'bg-primary/10 text-foreground ring-1 ring-primary'
+                        : 'bg-muted/50 text-muted-foreground hover:bg-muted/80 hover:text-foreground',
                     )}
                   >
                     <span className="text-sm font-medium text-foreground">
@@ -173,7 +174,7 @@ export function AppearanceDialog({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-card p-3">
+          <div className="flex items-center justify-between gap-4 rounded-lg bg-muted/50 p-3">
             <div className="grid gap-0.5">
               <span
                 id="sidebar-active-bar-label"
@@ -185,29 +186,11 @@ export function AppearanceDialog({
                 Show the left accent bar on the active sidebar link.
               </span>
             </div>
-            <button
-              type="button"
-              role="switch"
+            <Switch
               aria-labelledby="sidebar-active-bar-label"
-              aria-checked={sidebarActiveBar}
-              onClick={() => setSidebarActiveBar(!sidebarActiveBar)}
-              className={cn(
-                'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                sidebarActiveBar
-                  ? 'border-primary bg-primary dark:border-accent-ink dark:bg-accent-ink'
-                  : 'border-input bg-input/70',
-              )}
-            >
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'pointer-events-none block size-4 rounded-full shadow-sm transition-transform',
-                  sidebarActiveBar
-                    ? 'translate-x-4 bg-primary-foreground dark:bg-zinc-950'
-                    : 'translate-x-0.5 bg-background',
-                )}
-              />
-            </button>
+              checked={sidebarActiveBar}
+              onCheckedChange={setSidebarActiveBar}
+            />
           </div>
         </div>
       </DialogContent>

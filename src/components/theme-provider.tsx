@@ -1,7 +1,7 @@
 import * as React from "react"
 
-type Theme = "dark" | "light" | "system"
-type ResolvedTheme = "dark" | "light"
+export type Theme = "dark" | "light" | "system"
+export type ResolvedTheme = "dark" | "light"
 
 export const ACCENT_PRESETS = [
   { value: "blue", label: "Blue", swatch: "oklch(0.488 0.243 264.376)" },
@@ -26,6 +26,7 @@ type ThemeProviderProps = {
 
 type ThemeProviderState = {
   theme: Theme
+  resolvedTheme: ResolvedTheme
   setTheme: (theme: Theme) => void
   accent: Accent
   setAccent: (accent: Accent) => void
@@ -125,6 +126,9 @@ export function ThemeProvider({
   ...props
 }: ThemeProviderProps) {
   const [theme, setThemeState] = React.useState<Theme>(defaultTheme)
+  const [systemTheme, setSystemTheme] = React.useState<ResolvedTheme>("light")
+  const resolvedTheme: ResolvedTheme =
+    theme === "system" ? systemTheme : theme
   const accentStorageKey = `${storageKey}-accent`
   const [accent, setAccentState] = React.useState<Accent>(defaultAccent)
   const sidebarStyleStorageKey = `${storageKey}-sidebar-style`
@@ -137,6 +141,7 @@ export function ThemeProvider({
   const [hydrated, setHydrated] = React.useState(false)
 
   React.useEffect(() => {
+    setSystemTheme(getSystemTheme())
     const storedTheme = normalizeStoredTheme(readStorage(storageKey))
     if (storedTheme) {
       setThemeState(storedTheme)
@@ -250,22 +255,20 @@ export function ThemeProvider({
 
   React.useEffect(() => {
     if (!hydrated) return
-    applyTheme(theme)
-
-    if (theme !== "system") {
-      return undefined
-    }
-
     const mediaQuery = window.matchMedia(COLOR_SCHEME_QUERY)
     const handleChange = () => {
-      applyTheme("system")
+      setSystemTheme(getSystemTheme())
     }
-
     mediaQuery.addEventListener("change", handleChange)
     return () => {
       mediaQuery.removeEventListener("change", handleChange)
     }
-  }, [applyTheme, hydrated, theme])
+  }, [hydrated])
+
+  React.useEffect(() => {
+    if (!hydrated) return
+    applyTheme(theme)
+  }, [applyTheme, hydrated, theme, systemTheme])
 
   React.useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
@@ -319,6 +322,7 @@ export function ThemeProvider({
   const value = React.useMemo(
     () => ({
       theme,
+      resolvedTheme,
       setTheme,
       accent,
       setAccent,
@@ -329,6 +333,7 @@ export function ThemeProvider({
     }),
     [
       theme,
+      resolvedTheme,
       setTheme,
       accent,
       setAccent,

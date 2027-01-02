@@ -192,7 +192,7 @@ function RouteComponent() {
             <Badge variant="secondary">Read-only check</Badge>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto rounded-lg bg-background p-3 font-mono text-xs text-foreground ring-1 ring-border">
+            <div className="overflow-x-auto rounded-lg bg-background p-3 font-mono text-xs text-foreground">
               System Stats: {JSON.stringify(systemStats)}
             </div>
           </CardContent>

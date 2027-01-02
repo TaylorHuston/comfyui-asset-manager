@@ -49,7 +49,7 @@ export function MultiSelectList({
         Clear
       </Button>
 
-      <div className="max-h-56 space-y-1 overflow-y-auto overscroll-contain rounded-lg border border-input/70 bg-background p-2 dark:bg-input/20">
+      <div className="max-h-56 space-y-1 overflow-y-auto overscroll-contain rounded-lg border border-input bg-background p-2 dark:bg-input/30">
         {combined.length === 0 ? (
           <p className="px-1.5 py-2 text-xs text-muted-foreground">
             {emptyMessage}

@@ -244,10 +244,8 @@ export function GalleryPane({
                   aria-pressed={isSelected}
                   onClick={() => onSelectAsset(asset)}
                   className={cn(
-                    'group relative aspect-square w-full overflow-hidden rounded-xl border bg-muted/40 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                    isSelected
-                      ? 'border-primary ring-2 ring-primary'
-                      : 'border-border hover:border-input',
+                    'group relative aspect-square w-full overflow-hidden rounded-xl bg-muted/40 transition-shadow outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    isSelected && 'ring-2 ring-primary',
                   )}
                 >
                   <img

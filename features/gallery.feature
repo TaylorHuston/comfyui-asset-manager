@@ -44,7 +44,7 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
     When I open the Anima builder for a workflow with known defaults
     Then the gallery shows the unconfigured folder notice
     And the builder shows the workflow defaults
-    When I navigate to "Diagnostics" from the top navigation bar
+    When I navigate to "Diagnostics" from the workspace navigation
     Then the system stats show version "fixture-version" and device "Fixture CPU"
 
   Rule: Multi-facet filters use OR within each facet and AND across facets and search text

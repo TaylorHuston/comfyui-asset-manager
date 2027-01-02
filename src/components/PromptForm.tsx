@@ -5,9 +5,9 @@ import { MultiSelectList } from '@/components/MultiSelectList'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 import type { AnimaFormValues } from '@/types'
 
@@ -71,6 +71,35 @@ export default function PromptForm({
 
   return (
     <div className="grid gap-5">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Button
+          type="button"
+          size="comfortable"
+          disabled={submitting || runCount === 0}
+          onClick={(e) => {
+            if (e.currentTarget.form && !e.currentTarget.form.reportValidity()) {
+              return
+            }
+            onQueue()
+          }}
+        >
+          <PlayIcon data-icon="inline-start" aria-hidden="true" />
+          {submitting
+            ? 'Queuing…'
+            : `Queue ${runCount} job${runCount === 1 ? '' : 's'}`}
+        </Button>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="comfortable"
+          onClick={onReset}
+        >
+          <RotateCcwIcon data-icon="inline-start" aria-hidden="true" />
+          Reset defaults
+        </Button>
+      </div>
+
       {incompatibleNotice && (
         <Alert role="status">
           <AlertCircleIcon aria-hidden="true" />
@@ -120,99 +149,11 @@ export default function PromptForm({
         </Alert>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Prompts &amp; output</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor={`${id}-fileName`}>File Name</Label>
-              <Input
-                id={`${id}-fileName`}
-                value={form.fileName}
-                onChange={(e) => onUpdateField('fileName', e.target.value)}
-                className="bg-background dark:bg-input/30"
-              />
-            </div>
-
-            <div className="grid gap-1.5">
-              <Label htmlFor={`${id}-outputDir`}>Output Directory</Label>
-              <Input
-                id={`${id}-outputDir`}
-                value={form.outputDir}
-                onChange={(e) => onUpdateField('outputDir', e.target.value)}
-                className="bg-background dark:bg-input/30"
-              />
-            </div>
-          </div>
-
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-positive`}>Positive Prompt</Label>
-            <Textarea
-              id={`${id}-positive`}
-              rows={4}
-              value={form.positive}
-              onChange={(e) => onUpdateField('positive', e.target.value)}
-              className="bg-background dark:bg-input/30"
-            />
-          </div>
-
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-negative`}>Negative Prompt</Label>
-            <Textarea
-              id={`${id}-negative`}
-              rows={3}
-              value={form.negative}
-              onChange={(e) => onUpdateField('negative', e.target.value)}
-              className="bg-background dark:bg-input/30"
-            />
-          </div>
-
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-immichTags`}>Immich Tags</Label>
-            <Textarea
-              id={`${id}-immichTags`}
-              rows={2}
-              value={form.immichTags}
-              onChange={(e) => onUpdateField('immichTags', e.target.value)}
-              className="bg-background dark:bg-input/30"
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Batch axes</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 @xl/builder:grid-cols-3">
-          <MultiSelectList
-            label="Models"
-            options={models}
-            selected={selectedModels}
-            onChange={onModelsChange}
-          />
-          <MultiSelectList
-            label="Samplers"
-            options={samplers}
-            selected={selectedSamplers}
-            onChange={onSamplersChange}
-          />
-          <MultiSelectList
-            label="Schedulers"
-            options={schedulers}
-            selected={selectedSchedulers}
-            onChange={onSchedulersChange}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Generation parameters</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-4 @lg/builder:grid-cols-5">
+      <section className="grid gap-4">
+        <h2 className="font-heading text-sm font-semibold text-foreground">
+          Generation parameters
+        </h2>
+        <div className="grid grid-cols-2 gap-4 @lg/builder:grid-cols-5">
           <div className="grid gap-1.5">
             <Label htmlFor={`${id}-seed`}>Seed</Label>
             <Input
@@ -270,37 +211,100 @@ export default function PromptForm({
               className="bg-background font-mono tabular-nums dark:bg-input/30"
             />
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <div className="flex flex-wrap items-center gap-2.5">
-        <Button
-          type="button"
-          size="comfortable"
-          disabled={submitting || runCount === 0}
-          onClick={(e) => {
-            if (e.currentTarget.form && !e.currentTarget.form.reportValidity()) {
-              return
-            }
-            onQueue()
-          }}
-        >
-          <PlayIcon data-icon="inline-start" aria-hidden="true" />
-          {submitting
-            ? 'Queuing…'
-            : `Queue ${runCount} job${runCount === 1 ? '' : 's'}`}
-        </Button>
+      <Separator />
 
-        <Button
-          type="button"
-          variant="outline"
-          size="comfortable"
-          onClick={onReset}
-        >
-          <RotateCcwIcon data-icon="inline-start" aria-hidden="true" />
-          Reset defaults
-        </Button>
-      </div>
+      <section className="grid gap-4">
+        <h2 className="font-heading text-sm font-semibold text-foreground">
+          Prompts &amp; output
+        </h2>
+        <div className="grid gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-fileName`}>File Name</Label>
+              <Input
+                id={`${id}-fileName`}
+                value={form.fileName}
+                onChange={(e) => onUpdateField('fileName', e.target.value)}
+                className="bg-background dark:bg-input/30"
+              />
+            </div>
+
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-outputDir`}>Output Directory</Label>
+              <Input
+                id={`${id}-outputDir`}
+                value={form.outputDir}
+                onChange={(e) => onUpdateField('outputDir', e.target.value)}
+                className="bg-background dark:bg-input/30"
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-positive`}>Positive Prompt</Label>
+            <Textarea
+              id={`${id}-positive`}
+              rows={4}
+              value={form.positive}
+              onChange={(e) => onUpdateField('positive', e.target.value)}
+              className="bg-background dark:bg-input/30"
+            />
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-negative`}>Negative Prompt</Label>
+            <Textarea
+              id={`${id}-negative`}
+              rows={3}
+              value={form.negative}
+              onChange={(e) => onUpdateField('negative', e.target.value)}
+              className="bg-background dark:bg-input/30"
+            />
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-immichTags`}>Immich Tags</Label>
+            <Textarea
+              id={`${id}-immichTags`}
+              rows={2}
+              value={form.immichTags}
+              onChange={(e) => onUpdateField('immichTags', e.target.value)}
+              className="bg-background dark:bg-input/30"
+            />
+          </div>
+        </div>
+      </section>
+
+      <Separator />
+
+      <section className="grid gap-4">
+        <h2 className="font-heading text-sm font-semibold text-foreground">
+          Batch axes
+        </h2>
+        <div className="grid gap-4 @xl/builder:grid-cols-3">
+          <MultiSelectList
+            label="Models"
+            options={models}
+            selected={selectedModels}
+            onChange={onModelsChange}
+          />
+          <MultiSelectList
+            label="Samplers"
+            options={samplers}
+            selected={selectedSamplers}
+            onChange={onSamplersChange}
+          />
+          <MultiSelectList
+            label="Schedulers"
+            options={schedulers}
+            selected={selectedSchedulers}
+            onChange={onSchedulersChange}
+          />
+        </div>
+      </section>
     </div>
   )
 }

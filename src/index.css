@@ -64,8 +64,8 @@
     --sidebar-divider: var(--sidebar-border);
     --background: oklch(1 0 0);
     --foreground: oklch(0.141 0.005 285.823);
-    /* Subtle surface step keeps borderless cards distinct on light canvas. */
-    --card: color-mix(in srgb, var(--background), var(--muted) 35%);
+    /* Clear surface step keeps borderless cards distinct on light canvas. */
+    --card: oklch(0.972 0.002 286);
     --card-foreground: oklch(0.141 0.005 285.823);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.141 0.005 285.823);
@@ -82,8 +82,8 @@
     /* Red 800 keeps destructive text readable on destructive button tints. */
     --destructive: var(--color-red-800);
     --border: oklch(0.92 0.004 286.32);
-    /* Non-text control boundaries and focus rings meet 3:1 against light surfaces. */
-    --input: oklch(0.605 0.014 286);
+    /* Soft control borders distinct from structural dividers. */
+    --input: oklch(0.84 0.006 286);
     --ring: oklch(0.52 0.016 286);
     --chart-1: oklch(0.871 0.006 286.286);
     --chart-2: oklch(0.552 0.016 285.938);
@@ -121,8 +121,8 @@
     --accent-foreground: oklch(0.985 0 0);
     --destructive: oklch(0.765 0.165 20);
     --border: oklch(1 0 0 / 10%);
-    /* Non-text control boundaries and focus rings meet 3:1 against dark surfaces. */
-    --input: oklch(0.56 0.012 286);
+    /* Soft translucent control borders on dark surfaces. */
+    --input: oklch(1 0 0 / 16%);
     --ring: oklch(0.68 0.015 286);
     --chart-1: oklch(0.871 0.006 286.286);
     --chart-2: oklch(0.552 0.016 285.938);

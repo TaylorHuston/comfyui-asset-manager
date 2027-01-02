@@ -15,14 +15,14 @@ Feature: Navigate and customize the ComfyUI workspace shell
   Scenario: Navigating between Builder and Diagnostics stays inside the shared shell
     Given I open the Anima builder for a workflow with known defaults
     Then the workspace navigation lists only "Builder" and "Diagnostics"
-    And "Builder" is marked active in both navigation surfaces
-    When I navigate to "Diagnostics" from the top navigation bar
+    And "Builder" is marked active in the workspace navigation
+    When I navigate to "Diagnostics" from the workspace navigation
     Then the system stats show version "fixture-version" and device "Fixture CPU"
-    And "Diagnostics" is marked active in both navigation surfaces
+    And "Diagnostics" is marked active in the workspace navigation
     And no jobs have been submitted
     When I navigate to "Builder" from the workspace navigation
     Then I am in the Anima builder workspace
-    And "Builder" is marked active in both navigation surfaces
+    And "Builder" is marked active in the workspace navigation
 
   Scenario: Maximizing the Gallery pane preserves unsaved builder edits
     Given I open the Anima builder for a workflow with known defaults
@@ -59,10 +59,10 @@ Feature: Navigate and customize the ComfyUI workspace shell
     And the job using "euler / normal" shows the loaded image "sidebar-check.png"
     And the job using "heun / normal" still shows an execution error
     And "Samplers" still includes "heun"
-    When I navigate to "Diagnostics" from the top navigation bar
-    Then the desktop sidebar remains collapsed
     When I expand the desktop sidebar
     Then the workspace navigation lists only "Builder" and "Diagnostics"
+    When I navigate to "Diagnostics" from the workspace navigation
+    Then the system stats show version "fixture-version" and device "Fixture CPU"
 
   Scenario: Queue rejections remain visible when Prompt Builder is maximized on desktop
     Given ComfyUI will reject job 1

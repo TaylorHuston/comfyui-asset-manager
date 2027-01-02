@@ -24,17 +24,8 @@ Then('I am in the Anima builder workspace', async function () {
 Then(
   'the workspace navigation lists only {string} and {string}',
   async function (first, second) {
-    const topNavLinks = await this.page
-      .getByRole('navigation', { name: 'Workspace navigation' })
-      .getByRole('link')
-      .allTextContents()
-    assert.deepEqual(
-      topNavLinks.map((text) => text.trim()),
-      [first, second],
-    )
-
     const sidebarLinks = await this.page
-      .getByRole('navigation', { name: 'Primary views' })
+      .getByRole('navigation', { name: 'Workspace navigation' })
       .getByRole('link')
       .allTextContents()
     assert.deepEqual(
@@ -45,27 +36,12 @@ Then(
 )
 
 Then(
-  '{string} is marked active in both navigation surfaces',
+  '{string} is marked active in the workspace navigation',
   async function (label) {
-    const topNavLink = this.page
-      .getByRole('navigation', { name: 'Workspace navigation' })
-      .getByRole('link', { name: label, exact: true })
-    assert.equal(await topNavLink.getAttribute('aria-current'), 'page')
-
     const sidebarLink = this.page
-      .getByRole('navigation', { name: 'Primary views' })
+      .getByRole('navigation', { name: 'Workspace navigation' })
       .getByRole('link', { name: label, exact: true })
     assert.equal(await sidebarLink.getAttribute('aria-current'), 'page')
-  },
-)
-
-When(
-  'I navigate to {string} from the top navigation bar',
-  async function (destination) {
-    await this.page
-      .getByRole('navigation', { name: 'Workspace navigation' })
-      .getByRole('link', { name: destination, exact: true })
-      .click()
   },
 )
 
@@ -73,7 +49,7 @@ When(
   'I navigate to {string} from the workspace navigation',
   async function (destination) {
     await this.page
-      .getByRole('navigation', { name: 'Primary views' })
+      .getByRole('navigation', { name: 'Workspace navigation' })
       .getByRole('link', { name: destination, exact: true })
       .click()
   },
@@ -208,7 +184,7 @@ When(
       .getByRole('button', { name: 'Sidebar', exact: true })
       .click()
     await this.page
-      .getByRole('navigation', { name: 'Primary views' })
+      .getByRole('navigation', { name: 'Workspace navigation' })
       .getByRole('link', { name: destination, exact: true })
       .click()
   },
