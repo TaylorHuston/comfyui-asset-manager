@@ -205,10 +205,17 @@ Then(
     const buttons = grid.locator('button')
 
     await this.page.waitForFunction(
-      (count) =>
-        document.querySelectorAll('[aria-label="Gallery images"] button')
-          .length === count,
-      expected.length,
+      (expectedAlts) => {
+        const alts = Array.from(
+          document.querySelectorAll('[aria-label="Gallery images"] button img'),
+          (img) => img.getAttribute('alt'),
+        )
+        return (
+          alts.length === expectedAlts.length &&
+          alts.every((alt, idx) => alt === expectedAlts[idx])
+        )
+      },
+      expected,
     )
 
     const actual = []

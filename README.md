@@ -15,7 +15,7 @@ Keep this prototype on loopback or within an explicitly authorized trusted setup
 
 ## Checks
 
-The executable behavior specs in [`features/`](features/) run the real app in Chromium with a synthetic Anima workflow and a loopback-only fake ComfyUI server. They do not need a local workflow, `.env`, or access to a real ComfyUI instance. Use Node 22.12+ (22.x), 24.x, or 26+:
+The executable behavior specs in [`features/`](features/) run the real app in Chromium with a synthetic Anima workflow and a loopback-only fake ComfyUI server. They do not need a local workflow, `.env`, or access to a real ComfyUI instance. Use Node 22.13+ (22.x), 24.x, or 26+ (required for built-in `node:sqlite` without flags):
 
 ```bash
 npm ci

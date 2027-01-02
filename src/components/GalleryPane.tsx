@@ -196,7 +196,8 @@ export function GalleryPane({
         </div>
       </div>
 
-      {gallery.totalCount === 0 ? (
+      {gallery.totalCount === 0 && gallery.error ? null : gallery.totalCount ===
+        0 ? (
         <Empty>
           <EmptyHeader>
             <EmptyMedia variant="icon">
@@ -264,7 +265,7 @@ export function GalleryPane({
               <Button
                 type="button"
                 variant="outline"
-                disabled={loading}
+                disabled={loading || Boolean(gallery.error)}
                 onClick={onLoadMore}
               >
                 Load more ({gallery.filteredCount - gallery.items.length}{' '}

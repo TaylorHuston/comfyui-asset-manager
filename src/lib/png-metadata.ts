@@ -7,7 +7,7 @@ const PNG_SIGNATURE = new Uint8Array([
 ])
 
 /** Bump whenever extraction logic changes so cached SQLite indexes re-parse automatically. */
-export const PNG_METADATA_PARSER_VERSION = 4
+export const PNG_METADATA_PARSER_VERSION = 5
 
 const MAX_INFLATED_CHUNK_BYTES = 2 * 1024 * 1024
 const MAX_GRAPH_STEPS = 200
@@ -337,30 +337,27 @@ function parseParametersText(raw: string | undefined): ParametersFallback {
   const normalized = raw.replace(/\r\n/g, '\n').trim()
   if (!normalized) return empty
 
-  const stepsMatch = /\nSteps:\s*/.exec(normalized)
-  const settingsLine = stepsMatch
-    ? normalized.slice(stepsMatch.index + 1)
-    : normalized.startsWith('Steps:')
-      ? normalized
-      : null
+  // Match the last settings footer line (`Steps: <num>`) so prompt text containing "Steps:" does not mis-split.
+  const stepsMatches = Array.from(normalized.matchAll(/(?:^|\n)Steps:\s*\d+/g))
+  const lastMatch = stepsMatches.at(-1)
+  if (!lastMatch) return empty
 
-  if (!settingsLine) return empty
+  const footerStart = normalized[lastMatch.index] === '\n'
+    ? lastMatch.index + 1
+    : lastMatch.index
+  const settingsLine = normalized.slice(footerStart)
+  const promptBlock = normalized.slice(0, lastMatch.index)
 
-  const promptBlock = stepsMatch ? normalized.slice(0, stepsMatch.index) : ''
   let positive: string | null = null
   let negative: string | null = null
   const negIdx = promptBlock.indexOf('\nNegative prompt:')
   if (negIdx !== -1) {
-    positive = asNonEmptyString(promptBlock.slice(0, negIdx))
-    negative = asNonEmptyString(
-      promptBlock.slice(negIdx + '\nNegative prompt:'.length),
-    )
+    positive = promptBlock.slice(0, negIdx).trim()
+    negative = promptBlock.slice(negIdx + '\nNegative prompt:'.length).trim()
   } else if (promptBlock.startsWith('Negative prompt:')) {
-    negative = asNonEmptyString(
-      promptBlock.slice('Negative prompt:'.length),
-    )
-  } else {
-    positive = asNonEmptyString(promptBlock)
+    negative = promptBlock.slice('Negative prompt:'.length).trim()
+  } else if (promptBlock.length > 0) {
+    positive = promptBlock.trim()
   }
 
   const kv = new Map<string, string>()
@@ -524,10 +521,11 @@ function resolveConditioningText(
 
   if (node.class_type === 'CLIPTextEncode') {
     const val = resolveScalar(prompt, node.inputs.text, new Set(), budget)
-    return typeof val === 'string' ? clampText(asNonEmptyString(val)) : null
+    return typeof val === 'string' ? clampText(val.trim()) : null
   }
 
   const parts: string[] = []
+  let sawResolved = false
   let totalLen = 0
   for (const key of [
     'conditioning_1',
@@ -543,15 +541,19 @@ function resolveConditioningText(
         nextVisited,
         budget,
       )
-      if (sub && !parts.includes(sub)) {
-        parts.push(sub)
-        totalLen += sub.length
-        if (totalLen >= MAX_RESOLVED_TEXT_LENGTH) break
+      if (sub !== null) {
+        sawResolved = true
+        if (sub.length > 0 && !parts.includes(sub)) {
+          parts.push(sub)
+          totalLen += sub.length
+          if (totalLen >= MAX_RESOLVED_TEXT_LENGTH) break
+        }
       }
     }
   }
 
-  return parts.length > 0 ? clampText(parts.join('\n\n')) : null
+  if (parts.length > 0) return clampText(parts.join('\n\n'))
+  return sawResolved ? '' : null
 }
 
 /** Follow a latent link upstream to an EmptyLatentImage to recover width, height, and batch size. */
@@ -626,25 +628,95 @@ function extractComfyGraphValues(
   if (samplerNodes.length === 1) {
     chosenSampler = samplerNodes[0]
   } else if (samplerNodes.length > 1) {
-    if (paramsFallback.sampler || paramsFallback.scheduler) {
+    const hasHints = Boolean(
+      paramsFallback.sampler ||
+        paramsFallback.scheduler ||
+        paramsFallback.steps !== null ||
+        paramsFallback.cfg !== null ||
+        paramsFallback.seed !== null ||
+        paramsFallback.model,
+    )
+    if (hasHints) {
       const targetSampler = paramsFallback.sampler
         ? normalizeSamplerName(paramsFallback.sampler)
         : null
       const targetScheduler = paramsFallback.scheduler
         ? paramsFallback.scheduler.toLowerCase()
         : null
-      chosenSampler =
-        samplerNodes.find((n) => {
+      const targetModel = paramsFallback.model
+        ? paramsFallback.model.toLowerCase().replace(/\.safetensors$/i, '')
+        : null
+
+      let bestScore = 0
+      let bestNode: ComfyNode | null = null
+      let tied = false
+
+      for (const n of samplerNodes) {
+        let score = 0
+        let mismatch = false
+
+        if (targetSampler) {
           const s = asCleanFacet(resolveScalar(prompt, n.inputs.sampler_name))
+          if (s !== null) {
+            if (normalizeSamplerName(s) === targetSampler) score += 2
+            else mismatch = true
+          }
+        }
+        if (targetScheduler) {
           const sch = asCleanFacet(resolveScalar(prompt, n.inputs.scheduler))
-          const samplerOk =
-            !targetSampler ||
-            (s !== null && normalizeSamplerName(s) === targetSampler)
-          const schedulerOk =
-            !targetScheduler ||
-            (sch !== null && sch.toLowerCase() === targetScheduler)
-          return samplerOk && schedulerOk
-        }) ?? null
+          if (sch !== null) {
+            if (sch.toLowerCase() === targetScheduler) score += 2
+            else mismatch = true
+          }
+        }
+        if (paramsFallback.steps !== null) {
+          const st = asSafeInt(resolveScalar(prompt, n.inputs.steps))
+          if (st !== null) {
+            if (st === paramsFallback.steps) score += 2
+            else mismatch = true
+          }
+        }
+        if (paramsFallback.cfg !== null) {
+          const c = asNumber(resolveScalar(prompt, n.inputs.cfg))
+          if (c !== null) {
+            if (Math.abs(c - paramsFallback.cfg) < 0.01) score += 1
+            else mismatch = true
+          }
+        }
+        if (paramsFallback.seed !== null) {
+          const sd = asSafeInt(
+            resolveScalar(prompt, n.inputs.seed ?? n.inputs.noise_seed),
+          )
+          if (sd !== null) {
+            if (sd === paramsFallback.seed) score += 3
+            else mismatch = true
+          }
+        }
+        if (targetModel) {
+          const m = asCleanFacet(resolveScalar(prompt, n.inputs.model))
+          if (m !== null) {
+            const normM = m.toLowerCase().replace(/\.safetensors$/i, '')
+            if (normM === targetModel || normM.endsWith(`/${targetModel}`)) {
+              score += 3
+            } else {
+              mismatch = true
+            }
+          }
+        }
+
+        if (mismatch || score === 0) continue
+        if (score > bestScore) {
+          bestScore = score
+          bestNode = n
+          tied = false
+        } else if (score === bestScore) {
+          tied = true
+        }
+      }
+
+      if (bestNode && !tied) {
+        chosenSampler = bestNode
+      }
     }
     if (!chosenSampler) {
       // Prefer a sampler fed directly by an EmptyLatentImage (stage 1 / primary pass).

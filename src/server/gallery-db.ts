@@ -161,7 +161,10 @@ function collectPngFiles(rootReal: string): DiscoveredFile[] {
     let entries: fs.Dirent[]
     try {
       entries = fs.readdirSync(dirPath, { withFileTypes: true })
-    } catch {
+    } catch (err) {
+      if (dirPath === rootReal) {
+        throw err
+      }
       return
     }
 
@@ -259,10 +262,26 @@ export function scanGalleryDirectory(): {
   }
 
   const db = getDb()
-  const files = collectPngFiles(rootReal)
-  const existingRows = db
-    .prepare('SELECT rel_path, mtime_ms, size FROM assets')
-    .all() as { rel_path: string; mtime_ms: number; size: number }[]
+  let files: DiscoveredFile[]
+  try {
+    files = collectPngFiles(rootReal)
+  } catch {
+    return {
+      configured: true,
+      error: 'Configured COMFYUI_OUTPUT_DIR could not be read.',
+    }
+  }
+
+  const rootMetaRow = db
+    .prepare(`SELECT value FROM gallery_meta WHERE key = 'output_root'`)
+    .get() as { value: string } | undefined
+  const rootChanged = rootMetaRow?.value !== rootReal
+
+  const existingRows = rootChanged
+    ? []
+    : (db
+        .prepare('SELECT rel_path, mtime_ms, size FROM assets')
+        .all() as { rel_path: string; mtime_ms: number; size: number }[])
   const existingByPath = new Map(
     existingRows.map((row) => [row.rel_path, row]),
   )
@@ -309,6 +328,14 @@ export function scanGalleryDirectory(): {
 
   db.exec('BEGIN')
   try {
+    if (rootChanged) {
+      db.exec('DELETE FROM assets')
+      db.prepare(
+        `INSERT INTO gallery_meta (key, value) VALUES ('output_root', ?)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+      ).run(rootReal)
+    }
+
     for (const file of files) {
       seenPaths.add(file.relPath)
       const prev = existingByPath.get(file.relPath)
@@ -316,13 +343,14 @@ export function scanGalleryDirectory(): {
         continue
       }
 
-      let meta
+      let buffer: Buffer
       try {
-        const buffer = fs.readFileSync(file.fullPath)
-        meta = parsePngMetadata(buffer)
+        buffer = fs.readFileSync(file.fullPath)
       } catch {
-        meta = parsePngMetadata(new Uint8Array())
+        // Leave existing row untouched and retry on the next refresh if a read fails transiently.
+        continue
       }
+      const meta = parsePngMetadata(buffer)
 
       upsertStmt.run(
         makeAssetId(file.relPath),
