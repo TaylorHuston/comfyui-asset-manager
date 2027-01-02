@@ -428,7 +428,7 @@ function resolveScalar(
   const { class_type: type, inputs } = node
 
   if (type === 'Input Parameters (Image Saver)') {
-    const key = INPUT_PARAMETERS_OUTPUT_KEYS[slotIndex]
+    const key: string | undefined = INPUT_PARAMETERS_OUTPUT_KEYS[slotIndex]
     return key ? resolveScalar(prompt, inputs[key], nextVisited, budget) : null
   }
   if (
@@ -651,7 +651,7 @@ function extractComfyGraphValues(
       chosenSampler =
         samplerNodes.find((n) => {
           if (!isLinkTuple(n.inputs.latent_image)) return false
-          const src = prompt[n.inputs.latent_image[0]]
+          const src = prompt[n.inputs.latent_image[0]] as ComfyNode | undefined
           return (
             src?.class_type === 'EmptyLatentImage' ||
             src?.class_type === 'EmptySD3LatentImage'
