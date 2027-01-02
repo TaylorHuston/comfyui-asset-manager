@@ -1,6 +1,9 @@
 import { useId } from 'react'
-import { PlayIcon, RotateCcwIcon } from 'lucide-react'
+import { AlertCircleIcon, PlayIcon, RotateCcwIcon, XIcon } from 'lucide-react'
 
+import { MultiSelectList } from '@/components/MultiSelectList'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -16,6 +19,9 @@ export type PromptFormProps = {
   selectedSchedulers: string[]
   runCount: number
   submitting: boolean
+  loadedFromFilename?: string | null
+  incompatibleNotice?: { filename: string; reason: string } | null
+  onDismissIncompatibleNotice?: () => void
   onUpdateField: <TField extends keyof AnimaFormValues>(
     key: TField,
     value: AnimaFormValues[TField],
@@ -39,6 +45,9 @@ export default function PromptForm({
   selectedSchedulers,
   runCount,
   submitting,
+  loadedFromFilename,
+  incompatibleNotice,
+  onDismissIncompatibleNotice,
   onUpdateField,
   onModelsChange,
   onSamplersChange,
@@ -47,9 +56,70 @@ export default function PromptForm({
   onReset,
 }: PromptFormProps) {
   const id = useId()
+  const unavailableModels = selectedModels.filter((m) => !models.includes(m))
+  const unavailableSamplers = selectedSamplers.filter(
+    (s) => !samplers.includes(s),
+  )
+  const unavailableSchedulers = selectedSchedulers.filter(
+    (s) => !schedulers.includes(s),
+  )
+  const unavailableItems = [
+    ...unavailableModels.map((v) => `model "${v}"`),
+    ...unavailableSamplers.map((v) => `sampler "${v}"`),
+    ...unavailableSchedulers.map((v) => `scheduler "${v}"`),
+  ]
 
   return (
     <div className="grid gap-5">
+      {incompatibleNotice && (
+        <Alert role="status">
+          <AlertCircleIcon aria-hidden="true" />
+          <AlertDescription className="flex items-start justify-between gap-2">
+            <span>
+              <span className="font-mono font-medium text-foreground">
+                {incompatibleNotice.filename}
+              </span>
+              : {incompatibleNotice.reason} Prompt Builder values were left
+              unchanged.
+            </span>
+            {onDismissIncompatibleNotice && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Dismiss notice"
+                onClick={onDismissIncompatibleNotice}
+                className="shrink-0"
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {loadedFromFilename && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-xs text-muted-foreground">
+          <span className="truncate">
+            Loaded from{' '}
+            <span className="font-mono font-medium text-foreground">
+              {loadedFromFilename}
+            </span>
+          </span>
+          <Badge variant="secondary">Loaded in Builder</Badge>
+        </div>
+      )}
+
+      {unavailableItems.length > 0 && (
+        <Alert variant="destructive" role="status">
+          <AlertCircleIcon aria-hidden="true" />
+          <AlertDescription>
+            Loaded image references options not currently advertised by ComfyUI:{' '}
+            {unavailableItems.join(', ')}.
+          </AlertDescription>
+        </Alert>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>Prompts &amp; output</CardTitle>
@@ -232,64 +302,5 @@ export default function PromptForm({
         </Button>
       </div>
     </div>
-  )
-}
-
-/**
- * Render checkboxes for one batch axis without owning selection state.
- */
-function MultiSelectList({
-  label,
-  options,
-  selected,
-  onChange,
-}: {
-  label: string
-  options: string[]
-  selected: string[]
-  onChange: (next: string[]) => void
-}) {
-  function toggle(item: string) {
-    onChange(
-      selected.includes(item)
-        ? selected.filter((v) => v !== item)
-        : [...selected, item],
-    )
-  }
-
-  return (
-    <fieldset className="relative grid min-w-0 gap-2">
-      <legend className="w-full pr-14 text-xs leading-6 font-medium text-foreground">
-        {label} ({selected.length} selected)
-      </legend>
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        onClick={() => onChange([])}
-        className="absolute top-0 right-0 text-muted-foreground"
-      >
-        Clear
-      </Button>
-
-      <div className="max-h-56 space-y-1 overflow-y-auto overscroll-contain rounded-lg border border-input/70 bg-background p-2 dark:bg-input/20">
-        {options.map((opt) => (
-          <label
-            key={opt}
-            className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm transition-colors hover:bg-muted/60"
-          >
-            <input
-              type="checkbox"
-              className="size-4 shrink-0 accent-primary"
-              checked={selected.includes(opt)}
-              onChange={() => toggle(opt)}
-            />
-            <span className="truncate" title={opt}>
-              {opt}
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
   )
 }

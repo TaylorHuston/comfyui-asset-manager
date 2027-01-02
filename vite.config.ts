@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { devtools } from '@tanstack/devtools-vite'
 
 import { tanstackStart } from '@tanstack/react-start/plugin/vite'
@@ -11,10 +11,37 @@ import path from 'node:path'
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import { playwright } from '@vitest/browser-playwright'
 
+/**
+ * Workaround for Nitro v3 beta's Vite dev middleware treating any request with
+ * `Sec-Fetch-Dest: image` (e.g. `<img src="/api/gallery/...">`) as a static
+ * Vite asset and skipping the TanStack Start `/**` catch-all handler.
+ */
+function nitroApiAssetDevFix(): Plugin {
+  return {
+    name: 'nitro-api-asset-dev-fix',
+    apply: 'serve',
+    configureServer(server) {
+      return () => {
+        server.middlewares.use((req, res, next) => {
+          if (
+            req.url?.startsWith('/api/') &&
+            !res.writableEnded &&
+            !res.headersSent
+          ) {
+            delete (req as { _nitroHandled?: boolean })._nitroHandled
+          }
+          next()
+        })
+      }
+    },
+  }
+}
+
 const config = defineConfig({
   resolve: { tsconfigPaths: true },
   plugins: [
     devtools(),
+    nitroApiAssetDevFix(),
     nitro({ rollupConfig: { external: [/^@sentry\//] } }),
     tailwindcss(),
     tanstackStart(),

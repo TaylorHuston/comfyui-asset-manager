@@ -312,7 +312,8 @@
   * {
     @apply border-border outline-ring/50;
   }
-  :where([data-slot="workspace-sidebar"], [data-slot="sheet-content"])
+  :root:not([data-sidebar-active-bar="off"])
+    :where([data-slot="workspace-sidebar"], [data-slot="sheet-content"])
     :is([data-sidebar="menu-button"], [data-sidebar="menu-sub-button"])[data-active]:not([data-active="false"]) {
     box-shadow: inset 2px 0 0 var(--accent-ink);
   }

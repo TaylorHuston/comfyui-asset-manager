@@ -15,6 +15,11 @@ __unconfig*
 todos.json
 
 src/workflows/
+.data/
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
 
 *storybook.log
 storybook-static

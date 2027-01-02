@@ -49,8 +49,16 @@ export function AppearanceDialog({
   onOpenChange: (open: boolean) => void
   returnFocus?: RefObject<HTMLButtonElement | null>
 }) {
-  const { theme, setTheme, accent, setAccent, sidebarStyle, setSidebarStyle } =
-    useTheme()
+  const {
+    theme,
+    setTheme,
+    accent,
+    setAccent,
+    sidebarStyle,
+    setSidebarStyle,
+    sidebarActiveBar,
+    setSidebarActiveBar,
+  } = useTheme()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -163,6 +171,39 @@ export function AppearanceDialog({
                 )
               })}
             </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-card p-3">
+            <div className="grid gap-0.5">
+              <span
+                id="sidebar-active-bar-label"
+                className="text-sm font-medium text-foreground"
+              >
+                Selected link accent
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Show the left accent bar on the active sidebar link.
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-labelledby="sidebar-active-bar-label"
+              aria-checked={sidebarActiveBar}
+              onClick={() => setSidebarActiveBar(!sidebarActiveBar)}
+              className={cn(
+                'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-transparent transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                sidebarActiveBar ? 'bg-primary' : 'bg-input',
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'pointer-events-none block size-4 rounded-full bg-background shadow-sm transition-transform',
+                  sidebarActiveBar ? 'translate-x-4' : 'translate-x-0.5',
+                )}
+              />
+            </button>
           </div>
         </div>
       </DialogContent>

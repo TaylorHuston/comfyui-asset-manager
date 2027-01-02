@@ -24,12 +24,12 @@ Feature: Navigate and customize the ComfyUI workspace shell
     Then I am in the Anima builder workspace
     And "Builder" is marked active in both navigation surfaces
 
-  Scenario: Maximizing the Preview and Results pane preserves unsaved builder edits
+  Scenario: Maximizing the Gallery pane preserves unsaved builder edits
     Given I open the Anima builder for a workflow with known defaults
     Then each batch axis exposes its accessible group name
     When I set "Positive Prompt" to "Studio comparison"
     And I select "model-b.sft" under "Models"
-    And I maximize the "Preview & Results" pane
+    And I maximize the "Gallery" pane
     And I restore the split workspace panes
     Then "Positive Prompt" still has the value "Studio comparison"
     And "Models" still includes "model-a.sft"
@@ -76,9 +76,11 @@ Feature: Navigate and customize the ComfyUI workspace shell
     And ComfyUI will reject job 2
     And I open the Anima builder for a workflow with known defaults
     Then the page has no horizontal overflow
+    When I switch to the "Prompt Builder" pane on mobile
+    Then the page has no horizontal overflow
     When I set "Positive Prompt" to "Studio comparison"
     And I select "model-b.sft" under "Models"
-    And I switch to the "Preview & Results" pane on mobile
+    And I switch to the "Gallery" pane on mobile
     Then the page has no horizontal overflow
     When I switch to the "Prompt Builder" pane on mobile
     Then "Positive Prompt" still has the value "Studio comparison"
@@ -86,7 +88,7 @@ Feature: Navigate and customize the ComfyUI workspace shell
     And "Models" still includes "model-b.sft"
     When I click the "Queue 2 jobs" button
     Then the submission rejection is visible in the active builder pane
-    When I switch to the "Preview & Results" pane on mobile
+    When I switch to the "Gallery" pane on mobile
     Then the submission rejection is visible in the active builder pane
     When I open the mobile sidebar drawer and navigate to "Diagnostics"
     Then the system stats show version "fixture-version" and device "Fixture CPU"

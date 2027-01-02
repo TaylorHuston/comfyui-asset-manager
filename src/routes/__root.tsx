@@ -23,7 +23,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import appCss from '../index.css?url'
 
 /** Apply stored theme, accent, and sidebar style before hydration. */
-const THEME_INIT_SCRIPT = `(function(){try{var s=window.localStorage;var raw=s.getItem('theme');var mode=raw==='auto'?'system':(raw==='light'||raw==='dark'||raw==='system')?raw:'system';var dark=window.matchMedia('(prefers-color-scheme: dark)').matches;var resolved=mode==='system'?(dark?'dark':'light'):mode;var root=document.documentElement;root.classList.remove('light','dark');root.classList.add(resolved);root.style.colorScheme=resolved;var accent=s.getItem('theme-accent');if(accent&&accent!=='blue'){root.dataset.accent=accent}else{delete root.dataset.accent}if(s.getItem('theme-sidebar-style')==='accent'){root.dataset.sidebarStyle='accent'}else{delete root.dataset.sidebarStyle}}catch(e){}})();`
+const THEME_INIT_SCRIPT = `(function(){try{var s=window.localStorage;var raw=s.getItem('theme');var mode=raw==='auto'?'system':(raw==='light'||raw==='dark'||raw==='system')?raw:'system';var dark=window.matchMedia('(prefers-color-scheme: dark)').matches;var resolved=mode==='system'?(dark?'dark':'light'):mode;var root=document.documentElement;root.classList.remove('light','dark');root.classList.add(resolved);root.style.colorScheme=resolved;var accent=s.getItem('theme-accent');if(accent&&accent!=='blue'){root.dataset.accent=accent}else{delete root.dataset.accent}if(s.getItem('theme-sidebar-style')==='accent'){root.dataset.sidebarStyle='accent'}else{delete root.dataset.sidebarStyle}if(s.getItem('theme-sidebar-active-bar')==='off'){root.dataset.sidebarActiveBar='off'}else{delete root.dataset.sidebarActiveBar}}catch(e){}})();`
 
 function WorkspaceNotFound() {
   return (

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { Given, Then, When } from '@cucumber/cucumber'
 import { openAppPage } from '../support/app-page.mjs'
-import { batchAxis } from '../support/builder.mjs'
+import { batchAxis, ensureBuilderTab } from '../support/builder.mjs'
 
 When('I open the application root', async function () {
   await openAppPage(this.page, this.appUrl, '/')
@@ -10,6 +10,9 @@ When('I open the application root', async function () {
 Then('I am in the Anima builder workspace', async function () {
   const url = new URL(this.page.url())
   assert.equal(url.pathname, '/build-prompt')
+  await this.page
+    .getByRole('tab', { name: /^Gallery/ })
+    .waitFor({ state: 'visible' })
   await this.page
     .getByRole('tab', { name: 'Prompt Builder', exact: true })
     .waitFor({ state: 'visible' })
@@ -100,6 +103,7 @@ When('I restore the split workspace panes', async function () {
 Then(
   '{string} still has the value {string}',
   async function (field, expectedValue) {
+    await ensureBuilderTab(this.page)
     const control = this.page
       .getByRole('textbox', { name: field, exact: true })
       .or(this.page.getByRole('spinbutton', { name: field, exact: true }))
@@ -108,6 +112,7 @@ Then(
 )
 
 Then('{string} still includes {string}', async function (axis, option) {
+  await ensureBuilderTab(this.page)
   const checked = await batchAxis(this.page, axis)
     .getByRole('checkbox', { name: option, exact: true })
     .isChecked()

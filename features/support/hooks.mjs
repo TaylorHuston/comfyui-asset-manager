@@ -1,3 +1,6 @@
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   After,
@@ -18,6 +21,8 @@ const fixturePath = fileURLToPath(
 )
 const appRoot = fileURLToPath(new URL('../../', import.meta.url))
 const originalComfyUrl = process.env.COMFYUI_API_URL
+const originalOutputDir = process.env.COMFYUI_OUTPUT_DIR
+const originalGalleryDbPath = process.env.COMFYUI_GALLERY_DB_PATH
 
 let app
 let appUrl
@@ -54,6 +59,18 @@ BeforeAll({ timeout: 90_000 }, async function () {
 Before(async function () {
   this.appUrl = appUrl
   this.comfyScenario = fakeComfyUI.startScenario()
+
+  const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cam-bdd-'))
+  const outputDir = path.join(tempDir, 'outputs')
+  const dbPath = path.join(tempDir, 'gallery.sqlite')
+  fs.mkdirSync(outputDir, { recursive: true })
+
+  this.galleryTempDir = tempDir
+  this.galleryOutputDir = outputDir
+  this.galleryDbPath = dbPath
+  process.env.COMFYUI_OUTPUT_DIR = outputDir
+  process.env.COMFYUI_GALLERY_DB_PATH = dbPath
+
   this.context = await browser.newContext({ serviceWorkers: 'block' })
   await this.context.route('**/*', (route) => {
     const origin = new URL(route.request().url()).origin
@@ -67,6 +84,9 @@ Before(async function () {
 
 After(async function () {
   await this.context?.close()
+  if (this.galleryTempDir) {
+    fs.rmSync(this.galleryTempDir, { recursive: true, force: true })
+  }
 })
 
 AfterAll(async function () {
@@ -78,6 +98,13 @@ AfterAll(async function () {
     } finally {
       if (originalComfyUrl === undefined) delete process.env.COMFYUI_API_URL
       else process.env.COMFYUI_API_URL = originalComfyUrl
+      if (originalOutputDir === undefined) delete process.env.COMFYUI_OUTPUT_DIR
+      else process.env.COMFYUI_OUTPUT_DIR = originalOutputDir
+      if (originalGalleryDbPath === undefined) {
+        delete process.env.COMFYUI_GALLERY_DB_PATH
+      } else {
+        process.env.COMFYUI_GALLERY_DB_PATH = originalGalleryDbPath
+      }
       await fakeComfyUI?.close()
     }
   }
