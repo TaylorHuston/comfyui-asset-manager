@@ -259,8 +259,14 @@ Then('the 1:1 lightbox starts scrolled toward the center', async function () {
     maxLeft: el.scrollWidth - el.clientWidth,
     maxTop: el.scrollHeight - el.clientHeight,
   }))
-  assert.ok(scroll.scrollLeft > 0 && scroll.scrollLeft < scroll.maxLeft)
-  assert.ok(scroll.scrollTop > 0 && scroll.scrollTop < scroll.maxTop)
+  assert.ok(
+    Math.abs(scroll.scrollLeft - Math.floor(scroll.maxLeft / 2)) <= 2,
+    `Expected centered scrollLeft near ${Math.floor(scroll.maxLeft / 2)}, got ${scroll.scrollLeft}`,
+  )
+  assert.ok(
+    Math.abs(scroll.scrollTop - Math.floor(scroll.maxTop / 2)) <= 2,
+    `Expected centered scrollTop near ${Math.floor(scroll.maxTop / 2)}, got ${scroll.scrollTop}`,
+  )
   this.lightboxInitialScroll = scroll
 })
 

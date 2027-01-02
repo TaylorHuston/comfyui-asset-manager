@@ -226,14 +226,32 @@ function RouteComponent() {
       const seq = ++galleryRequestSeq.current
       setGalleryLoading(true)
       try {
+        let effectiveDateFrom = galleryDateFrom
+        let effectiveDateTo = galleryDateTo
+        if (
+          galleryDatePreset === 'today' ||
+          galleryDatePreset === '7d' ||
+          galleryDatePreset === '30d'
+        ) {
+          const freshRange = getDatePresetRange(galleryDatePreset)
+          effectiveDateFrom = freshRange.from
+          effectiveDateTo = freshRange.to
+          if (freshRange.from !== galleryDateFrom) {
+            setGalleryDateFrom(freshRange.from)
+          }
+          if (freshRange.to !== galleryDateTo) {
+            setGalleryDateTo(freshRange.to)
+          }
+        }
         const query = {
           search: opts.search ?? gallerySearch,
           models: opts.models ?? galleryModels,
           samplers: opts.samplers ?? gallerySamplers,
           schedulers: opts.schedulers ?? gallerySchedulers,
           createdFromMs:
-            opts.createdFromMs ?? parseLocalDateStartMs(galleryDateFrom),
-          createdToMs: opts.createdToMs ?? parseLocalDateEndMs(galleryDateTo),
+            opts.createdFromMs ?? parseLocalDateStartMs(effectiveDateFrom),
+          createdToMs:
+            opts.createdToMs ?? parseLocalDateEndMs(effectiveDateTo),
           sort: opts.sort ?? gallerySort,
           limit: GALLERY_PAGE_SIZE,
           offset: opts.offset ?? 0,
@@ -269,6 +287,7 @@ function RouteComponent() {
       galleryModels,
       gallerySamplers,
       gallerySchedulers,
+      galleryDatePreset,
       galleryDateFrom,
       galleryDateTo,
       gallerySearch,
