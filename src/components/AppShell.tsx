@@ -4,13 +4,11 @@ import { Link, useRouterState } from '@tanstack/react-router'
 import { ActivityIcon, PaletteIcon, SlidersHorizontalIcon } from 'lucide-react'
 
 import { AppearanceDialog } from '@/components/AppearanceDialog'
-import { AppFrame } from '@/components/navigation/app-frame'
 import { BrandMark } from '@/components/navigation/brand-mark'
-import { TopNav } from '@/components/navigation/top-nav'
 import { WorkspaceFrame } from '@/components/navigation/workspace-frame'
-import { Button } from '@/components/ui/button'
 import {
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -67,67 +65,31 @@ export function AppShell({
   const appearanceTriggerRef = useRef<HTMLButtonElement>(null)
   const sharedSidebar = useContext(WorkspaceSidebarContext)
 
-  const currentSection = destinations.find((item) => item.href === normalized)
-
   return (
     <>
-      <AppFrame
-        topNav={
-          <TopNav
-            brand={
-              <BrandMark
-                mark="CA"
-                name="ComfyUI Asset Manager"
-                link={
-                  <Link
-                    to="/build-prompt"
-                    aria-label="ComfyUI Asset Manager home"
-                  />
-                }
+      <WorkspaceFrame
+        mainScroll={fillViewport ? 'fill' : 'scroll'}
+        closeMobileOnChange={pathname}
+        sidebarOpen={sharedSidebar?.sidebarOpen}
+        onSidebarOpenChange={sharedSidebar?.setSidebarOpen}
+        sidebarLabel="Workspace sidebar"
+        sidebarTriggerLabel="Sidebar"
+        sidebarHeader={
+          <BrandMark
+            mark="CA"
+            name="ComfyUI Asset Manager"
+            link={
+              <Link
+                to="/build-prompt"
+                aria-label="ComfyUI Asset Manager home"
               />
-            }
-            label="Workspace navigation"
-            destinations={destinations.map((item) => ({
-              href: item.href,
-              label: item.label,
-              icon: item.icon,
-              current: item.href === normalized ? 'page' : undefined,
-              link: <Link to={item.href} />,
-            }))}
-            actions={
-              <Button
-                ref={appearanceTriggerRef}
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label="Appearance"
-                onClick={() => setAppearanceOpen(true)}
-              >
-                <PaletteIcon data-icon="inline-start" aria-hidden="true" />
-                <span className="hidden sm:inline">Appearance</span>
-              </Button>
             }
           />
         }
-      >
-        <WorkspaceFrame
-          mainScroll={fillViewport ? 'fill' : 'scroll'}
-          closeMobileOnChange={pathname}
-          sidebarOpen={sharedSidebar?.sidebarOpen}
-          onSidebarOpenChange={sharedSidebar?.setSidebarOpen}
-          sidebarLabel="Workspace sidebar"
-          sidebarTriggerLabel="Sidebar"
-          sidebarHeader={
-            <div>
-              <p className="text-xs text-muted-foreground">Anima workspace</p>
-              <p className="mt-1 text-sm font-semibold">
-                {currentSection?.label ?? 'Workspace'}
-              </p>
-            </div>
-          }
-          sidebar={
-            <SidebarContent className="min-w-0 gap-4 px-3 py-4">
-              <nav aria-label="Primary views">
+        sidebar={
+          <>
+            <SidebarContent className="min-w-0 flex-1 gap-4 px-3 py-4">
+              <nav aria-label="Workspace navigation">
                 <SidebarGroup className="p-0">
                   <SidebarGroupLabel className="px-2">
                     Workspace
@@ -165,11 +127,27 @@ export function AppShell({
                 </div>
               )}
             </SidebarContent>
-          }
-        >
-          {children}
-        </WorkspaceFrame>
-      </AppFrame>
+
+            <SidebarFooter className="border-t border-sidebar-divider p-3">
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    ref={appearanceTriggerRef}
+                    type="button"
+                    aria-label="Appearance"
+                    onClick={() => setAppearanceOpen(true)}
+                  >
+                    <PaletteIcon aria-hidden="true" />
+                    <span>Appearance</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarFooter>
+          </>
+        }
+      >
+        {children}
+      </WorkspaceFrame>
 
       <AppearanceDialog
         open={appearanceOpen}

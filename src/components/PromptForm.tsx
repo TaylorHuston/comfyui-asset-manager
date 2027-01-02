@@ -1,10 +1,13 @@
 import { useId } from 'react'
-import { PlayIcon, RotateCcwIcon } from 'lucide-react'
+import { AlertCircleIcon, PlayIcon, RotateCcwIcon, XIcon } from 'lucide-react'
 
+import { MultiSelectList } from '@/components/MultiSelectList'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Separator } from '@/components/ui/separator'
 import { Textarea } from '@/components/ui/textarea'
 import type { AnimaFormValues } from '@/types'
 
@@ -16,6 +19,9 @@ export type PromptFormProps = {
   selectedSchedulers: string[]
   runCount: number
   submitting: boolean
+  loadedFromFilename?: string | null
+  incompatibleNotice?: { filename: string; reason: string } | null
+  onDismissIncompatibleNotice?: () => void
   onUpdateField: <TField extends keyof AnimaFormValues>(
     key: TField,
     value: AnimaFormValues[TField],
@@ -39,6 +45,9 @@ export default function PromptForm({
   selectedSchedulers,
   runCount,
   submitting,
+  loadedFromFilename,
+  incompatibleNotice,
+  onDismissIncompatibleNotice,
   onUpdateField,
   onModelsChange,
   onSamplersChange,
@@ -47,102 +56,104 @@ export default function PromptForm({
   onReset,
 }: PromptFormProps) {
   const id = useId()
+  const unavailableModels = selectedModels.filter((m) => !models.includes(m))
+  const unavailableSamplers = selectedSamplers.filter(
+    (s) => !samplers.includes(s),
+  )
+  const unavailableSchedulers = selectedSchedulers.filter(
+    (s) => !schedulers.includes(s),
+  )
+  const unavailableItems = [
+    ...unavailableModels.map((v) => `model "${v}"`),
+    ...unavailableSamplers.map((v) => `sampler "${v}"`),
+    ...unavailableSchedulers.map((v) => `scheduler "${v}"`),
+  ]
 
   return (
     <div className="grid gap-5">
-      <Card>
-        <CardHeader>
-          <CardTitle>Prompts &amp; output</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor={`${id}-fileName`}>File Name</Label>
-              <Input
-                id={`${id}-fileName`}
-                value={form.fileName}
-                onChange={(e) => onUpdateField('fileName', e.target.value)}
-                className="bg-background dark:bg-input/30"
-              />
-            </div>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <Button
+          type="button"
+          size="comfortable"
+          disabled={submitting || runCount === 0}
+          onClick={(e) => {
+            if (e.currentTarget.form && !e.currentTarget.form.reportValidity()) {
+              return
+            }
+            onQueue()
+          }}
+        >
+          <PlayIcon data-icon="inline-start" aria-hidden="true" />
+          {submitting
+            ? 'Queuing…'
+            : `Queue ${runCount} job${runCount === 1 ? '' : 's'}`}
+        </Button>
 
-            <div className="grid gap-1.5">
-              <Label htmlFor={`${id}-outputDir`}>Output Directory</Label>
-              <Input
-                id={`${id}-outputDir`}
-                value={form.outputDir}
-                onChange={(e) => onUpdateField('outputDir', e.target.value)}
-                className="bg-background dark:bg-input/30"
-              />
-            </div>
-          </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="comfortable"
+          onClick={onReset}
+        >
+          <RotateCcwIcon data-icon="inline-start" aria-hidden="true" />
+          Reset defaults
+        </Button>
+      </div>
 
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-positive`}>Positive Prompt</Label>
-            <Textarea
-              id={`${id}-positive`}
-              rows={4}
-              value={form.positive}
-              onChange={(e) => onUpdateField('positive', e.target.value)}
-              className="bg-background dark:bg-input/30"
-            />
-          </div>
+      {incompatibleNotice && (
+        <Alert role="status">
+          <AlertCircleIcon aria-hidden="true" />
+          <AlertDescription className="flex items-start justify-between gap-2">
+            <span>
+              <span className="font-mono font-medium text-foreground">
+                {incompatibleNotice.filename}
+              </span>
+              : {incompatibleNotice.reason} Prompt Builder values were left
+              unchanged.
+            </span>
+            {onDismissIncompatibleNotice && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Dismiss notice"
+                onClick={onDismissIncompatibleNotice}
+                className="shrink-0"
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
 
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-negative`}>Negative Prompt</Label>
-            <Textarea
-              id={`${id}-negative`}
-              rows={3}
-              value={form.negative}
-              onChange={(e) => onUpdateField('negative', e.target.value)}
-              className="bg-background dark:bg-input/30"
-            />
-          </div>
+      {loadedFromFilename && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-card px-3 py-2 text-xs text-muted-foreground">
+          <span className="truncate">
+            Loaded from{' '}
+            <span className="font-mono font-medium text-foreground">
+              {loadedFromFilename}
+            </span>
+          </span>
+          <Badge variant="secondary">Loaded in Builder</Badge>
+        </div>
+      )}
 
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${id}-immichTags`}>Immich Tags</Label>
-            <Textarea
-              id={`${id}-immichTags`}
-              rows={2}
-              value={form.immichTags}
-              onChange={(e) => onUpdateField('immichTags', e.target.value)}
-              className="bg-background dark:bg-input/30"
-            />
-          </div>
-        </CardContent>
-      </Card>
+      {unavailableItems.length > 0 && (
+        <Alert variant="destructive" role="status">
+          <AlertCircleIcon aria-hidden="true" />
+          <AlertDescription>
+            Loaded image references options not currently advertised by ComfyUI:{' '}
+            {unavailableItems.join(', ')}.
+          </AlertDescription>
+        </Alert>
+      )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Batch axes</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4 @xl/builder:grid-cols-3">
-          <MultiSelectList
-            label="Models"
-            options={models}
-            selected={selectedModels}
-            onChange={onModelsChange}
-          />
-          <MultiSelectList
-            label="Samplers"
-            options={samplers}
-            selected={selectedSamplers}
-            onChange={onSamplersChange}
-          />
-          <MultiSelectList
-            label="Schedulers"
-            options={schedulers}
-            selected={selectedSchedulers}
-            onChange={onSchedulersChange}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Generation parameters</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-4 @lg/builder:grid-cols-5">
+      <section className="grid gap-4">
+        <h2 className="font-heading text-sm font-semibold text-foreground">
+          Generation parameters
+        </h2>
+        <div className="grid grid-cols-2 gap-4 @lg/builder:grid-cols-5">
           <div className="grid gap-1.5">
             <Label htmlFor={`${id}-seed`}>Seed</Label>
             <Input
@@ -200,96 +211,100 @@ export default function PromptForm({
               className="bg-background font-mono tabular-nums dark:bg-input/30"
             />
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
 
-      <div className="flex flex-wrap items-center gap-2.5">
-        <Button
-          type="button"
-          size="comfortable"
-          disabled={submitting || runCount === 0}
-          onClick={(e) => {
-            if (e.currentTarget.form && !e.currentTarget.form.reportValidity()) {
-              return
-            }
-            onQueue()
-          }}
-        >
-          <PlayIcon data-icon="inline-start" aria-hidden="true" />
-          {submitting
-            ? 'Queuing…'
-            : `Queue ${runCount} job${runCount === 1 ? '' : 's'}`}
-        </Button>
+      <Separator />
 
-        <Button
-          type="button"
-          variant="outline"
-          size="comfortable"
-          onClick={onReset}
-        >
-          <RotateCcwIcon data-icon="inline-start" aria-hidden="true" />
-          Reset defaults
-        </Button>
-      </div>
-    </div>
-  )
-}
+      <section className="grid gap-4">
+        <h2 className="font-heading text-sm font-semibold text-foreground">
+          Prompts &amp; output
+        </h2>
+        <div className="grid gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-fileName`}>File Name</Label>
+              <Input
+                id={`${id}-fileName`}
+                value={form.fileName}
+                onChange={(e) => onUpdateField('fileName', e.target.value)}
+                className="bg-background dark:bg-input/30"
+              />
+            </div>
 
-/**
- * Render checkboxes for one batch axis without owning selection state.
- */
-function MultiSelectList({
-  label,
-  options,
-  selected,
-  onChange,
-}: {
-  label: string
-  options: string[]
-  selected: string[]
-  onChange: (next: string[]) => void
-}) {
-  function toggle(item: string) {
-    onChange(
-      selected.includes(item)
-        ? selected.filter((v) => v !== item)
-        : [...selected, item],
-    )
-  }
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${id}-outputDir`}>Output Directory</Label>
+              <Input
+                id={`${id}-outputDir`}
+                value={form.outputDir}
+                onChange={(e) => onUpdateField('outputDir', e.target.value)}
+                className="bg-background dark:bg-input/30"
+              />
+            </div>
+          </div>
 
-  return (
-    <fieldset className="relative grid min-w-0 gap-2">
-      <legend className="w-full pr-14 text-xs leading-6 font-medium text-foreground">
-        {label} ({selected.length} selected)
-      </legend>
-      <Button
-        type="button"
-        variant="ghost"
-        size="xs"
-        onClick={() => onChange([])}
-        className="absolute top-0 right-0 text-muted-foreground"
-      >
-        Clear
-      </Button>
-
-      <div className="max-h-56 space-y-1 overflow-y-auto overscroll-contain rounded-lg border border-input/70 bg-background p-2 dark:bg-input/20">
-        {options.map((opt) => (
-          <label
-            key={opt}
-            className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm transition-colors hover:bg-muted/60"
-          >
-            <input
-              type="checkbox"
-              className="size-4 shrink-0 accent-primary"
-              checked={selected.includes(opt)}
-              onChange={() => toggle(opt)}
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-positive`}>Positive Prompt</Label>
+            <Textarea
+              id={`${id}-positive`}
+              rows={4}
+              value={form.positive}
+              onChange={(e) => onUpdateField('positive', e.target.value)}
+              className="bg-background dark:bg-input/30"
             />
-            <span className="truncate" title={opt}>
-              {opt}
-            </span>
-          </label>
-        ))}
-      </div>
-    </fieldset>
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-negative`}>Negative Prompt</Label>
+            <Textarea
+              id={`${id}-negative`}
+              rows={3}
+              value={form.negative}
+              onChange={(e) => onUpdateField('negative', e.target.value)}
+              className="bg-background dark:bg-input/30"
+            />
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor={`${id}-immichTags`}>Immich Tags</Label>
+            <Textarea
+              id={`${id}-immichTags`}
+              rows={2}
+              value={form.immichTags}
+              onChange={(e) => onUpdateField('immichTags', e.target.value)}
+              className="bg-background dark:bg-input/30"
+            />
+          </div>
+        </div>
+      </section>
+
+      <Separator />
+
+      <section className="grid gap-4">
+        <h2 className="font-heading text-sm font-semibold text-foreground">
+          Batch axes
+        </h2>
+        <div className="grid gap-4 @xl/builder:grid-cols-3">
+          <MultiSelectList
+            label="Models"
+            options={models}
+            selected={selectedModels}
+            onChange={onModelsChange}
+          />
+          <MultiSelectList
+            label="Samplers"
+            options={samplers}
+            selected={selectedSamplers}
+            onChange={onSamplersChange}
+          />
+          <MultiSelectList
+            label="Schedulers"
+            options={schedulers}
+            selected={selectedSchedulers}
+            onChange={onSchedulersChange}
+          />
+        </div>
+      </section>
+    </div>
   )
 }

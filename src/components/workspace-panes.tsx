@@ -9,7 +9,7 @@ import {
 } from "react"
 import type {ReactNode} from "react";
 import { createPortal } from "react-dom"
-import { Columns2Icon, Rows2Icon, SquareIcon } from "lucide-react"
+import { Columns2Icon, Rows2Icon, ScanIcon } from "lucide-react"
 import { useGroupRef } from "react-resizable-panels"
 
 import { useWorkspaceMobileBar } from "@/components/navigation/workspace-frame"
@@ -280,7 +280,7 @@ function SplitWorkspace({
                     }}
                   >
                     {split ? (
-                      <SquareIcon aria-hidden="true" />
+                      <ScanIcon aria-hidden="true" />
                     ) : (
                       <RestoreSplitIcon aria-hidden="true" />
                     )}

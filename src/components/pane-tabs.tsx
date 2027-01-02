@@ -41,16 +41,16 @@ export function PaneTabBar({
       data-slot="pane-tab-bar"
       data-leading-tab-bar={leadingInset ? "true" : undefined}
       className={cn(
-        "flex h-10 shrink-0 items-end gap-1 bg-sidebar px-2 pt-1.5 shadow-[inset_0_-1px_0_0_var(--sidebar-divider)]",
-        leadingInset && "pl-[calc(0.5rem+var(--workspace-leading-inset,0px))]",
+        "flex h-10 shrink-0 items-stretch gap-1 bg-background pr-2 shadow-[inset_0_-1px_0_0_var(--sidebar-divider)]",
+        leadingInset && "pl-[var(--workspace-leading-inset,0px)]",
         className
       )}
     >
-      <div className="flex h-full min-w-0 flex-1 items-end gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      <div className="flex h-full min-w-0 flex-1 items-stretch gap-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {children}
       </div>
       {actions && (
-        <div className="flex shrink-0 items-center gap-1 self-center pb-1">
+        <div className="flex shrink-0 items-center gap-1 self-center">
           {actions}
         </div>
       )}
@@ -176,7 +176,7 @@ export function PaneTabStrip({
           className="sr-only"
         />
       )}
-      <div className="flex h-full items-end gap-0.5">
+      <div className="flex h-full items-stretch gap-0">
         {tabs.map((tab, index) => {
           const active = tab.id === activeId
           const closable = tab.closable !== false && Boolean(onClose)
@@ -190,10 +190,10 @@ export function PaneTabStrip({
               data-slot="pane-tab"
               data-active={active ? "true" : undefined}
               className={cn(
-                "group/tab relative flex h-full max-w-52 shrink-0 items-center rounded-t-lg border border-b-0 transition-[color,background-color,border-color]",
+                "group/tab relative -ml-px flex h-full max-w-52 shrink-0 items-center rounded-none border-0 border-r transition-[color,background-color,border-color] first:ml-0",
                 active
-                  ? "z-10 border-sidebar-divider bg-background text-foreground"
-                  : "border-transparent bg-transparent text-muted-foreground hover:bg-sidebar-accent/50 hover:text-foreground"
+                  ? "z-10 border-l border-x-sidebar-divider bg-background font-semibold text-foreground first:border-l-0"
+                  : "border-r-sidebar-divider/60 bg-transparent text-muted-foreground hover:text-foreground"
               )}
               onAuxClick={(event) => {
                 if (event.button === 1 && closable && onClose) {
@@ -216,8 +216,9 @@ export function PaneTabStrip({
                 onClick={() => onSelect(tab.id)}
                 onKeyDown={(event) => handleKeyDown(event, index, tab)}
                 className={cn(
-                  "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-t-lg pl-2.5 text-xs font-medium outline-none focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
-                  closable ? "pr-1" : "pr-3"
+                  "flex h-full min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-none pl-3 text-xs outline-none focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                  active ? "font-semibold" : "font-medium",
+                  closable ? "pr-1" : "pr-4"
                 )}
               >
                 {Icon && (

@@ -69,17 +69,17 @@ export const getComfyDetailsFn = createServerFn({ method: 'GET' }).handler(
  * or submission fails.
  */
 export const submitPromptFn = createServerFn({ method: 'POST' })
-  .validator((overrides: AnimaOverrides) => {
+  .validator((payload: AnimaOverrides) => {
     // This check only validates the outer shape, not individual fields.
-    if (Object.prototype.toString.call(overrides) !== '[object Object]') {
+    if (Object.prototype.toString.call(payload) !== '[object Object]') {
       throw new Error('Expected an overrides object')
     }
-    return overrides
+    return payload
   })
-  .handler(async ({ data: overrides }) => {
+  .handler(async ({ data }) => {
     const apiUrl = getBaseUrl()
 
-    const normalized: AnimaOverrides = { ...overrides }
+    const normalized: AnimaOverrides = { ...data }
     if (normalized.positive !== undefined) {
       normalized.positive = normalized.positive.trim()
     }

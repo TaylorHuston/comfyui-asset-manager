@@ -1,7 +1,7 @@
 import * as React from "react"
 
-type Theme = "dark" | "light" | "system"
-type ResolvedTheme = "dark" | "light"
+export type Theme = "dark" | "light" | "system"
+export type ResolvedTheme = "dark" | "light"
 
 export const ACCENT_PRESETS = [
   { value: "blue", label: "Blue", swatch: "oklch(0.488 0.243 264.376)" },
@@ -19,17 +19,21 @@ type ThemeProviderProps = {
   defaultTheme?: Theme
   defaultAccent?: Accent
   defaultSidebarStyle?: SidebarStyle
+  defaultSidebarActiveBar?: boolean
   storageKey?: string
   disableTransitionOnChange?: boolean
 }
 
 type ThemeProviderState = {
   theme: Theme
+  resolvedTheme: ResolvedTheme
   setTheme: (theme: Theme) => void
   accent: Accent
   setAccent: (accent: Accent) => void
   sidebarStyle: SidebarStyle
   setSidebarStyle: (style: SidebarStyle) => void
+  sidebarActiveBar: boolean
+  setSidebarActiveBar: (enabled: boolean) => void
 }
 
 const COLOR_SCHEME_QUERY = "(prefers-color-scheme: dark)"
@@ -116,19 +120,28 @@ export function ThemeProvider({
   defaultTheme = "system",
   defaultAccent = "blue",
   defaultSidebarStyle = "neutral",
+  defaultSidebarActiveBar = true,
   storageKey = "theme",
   disableTransitionOnChange = true,
   ...props
 }: ThemeProviderProps) {
   const [theme, setThemeState] = React.useState<Theme>(defaultTheme)
+  const [systemTheme, setSystemTheme] = React.useState<ResolvedTheme>("light")
+  const resolvedTheme: ResolvedTheme =
+    theme === "system" ? systemTheme : theme
   const accentStorageKey = `${storageKey}-accent`
   const [accent, setAccentState] = React.useState<Accent>(defaultAccent)
   const sidebarStyleStorageKey = `${storageKey}-sidebar-style`
   const [sidebarStyle, setSidebarStyleState] =
     React.useState<SidebarStyle>(defaultSidebarStyle)
+  const sidebarActiveBarStorageKey = `${storageKey}-sidebar-active-bar`
+  const [sidebarActiveBar, setSidebarActiveBarState] = React.useState<boolean>(
+    defaultSidebarActiveBar
+  )
   const [hydrated, setHydrated] = React.useState(false)
 
   React.useEffect(() => {
+    setSystemTheme(getSystemTheme())
     const storedTheme = normalizeStoredTheme(readStorage(storageKey))
     if (storedTheme) {
       setThemeState(storedTheme)
@@ -143,8 +156,19 @@ export function ThemeProvider({
     if (readStorage(sidebarStyleStorageKey) === "accent") {
       setSidebarStyleState("accent")
     }
+    const storedActiveBar = readStorage(sidebarActiveBarStorageKey)
+    if (storedActiveBar === "off") {
+      setSidebarActiveBarState(false)
+    } else if (storedActiveBar === "on") {
+      setSidebarActiveBarState(true)
+    }
     setHydrated(true)
-  }, [accentStorageKey, sidebarStyleStorageKey, storageKey])
+  }, [
+    accentStorageKey,
+    sidebarActiveBarStorageKey,
+    sidebarStyleStorageKey,
+    storageKey,
+  ])
 
   const setAccent = React.useCallback(
     (nextAccent: Accent) => {
@@ -160,6 +184,14 @@ export function ThemeProvider({
       setSidebarStyleState(nextStyle)
     },
     [sidebarStyleStorageKey]
+  )
+
+  const setSidebarActiveBar = React.useCallback(
+    (enabled: boolean) => {
+      writeStorage(sidebarActiveBarStorageKey, enabled ? "on" : "off")
+      setSidebarActiveBarState(enabled)
+    },
+    [sidebarActiveBarStorageKey]
   )
 
   const setTheme = React.useCallback(
@@ -190,6 +222,16 @@ export function ThemeProvider({
     }
   }, [hydrated, sidebarStyle])
 
+  React.useEffect(() => {
+    if (!hydrated) return
+    const root = document.documentElement
+    if (sidebarActiveBar) {
+      delete root.dataset.sidebarActiveBar
+    } else {
+      root.dataset.sidebarActiveBar = "off"
+    }
+  }, [hydrated, sidebarActiveBar])
+
   const applyTheme = React.useCallback(
     (nextTheme: Theme) => {
       const root = document.documentElement
@@ -213,22 +255,20 @@ export function ThemeProvider({
 
   React.useEffect(() => {
     if (!hydrated) return
-    applyTheme(theme)
-
-    if (theme !== "system") {
-      return undefined
-    }
-
     const mediaQuery = window.matchMedia(COLOR_SCHEME_QUERY)
     const handleChange = () => {
-      applyTheme("system")
+      setSystemTheme(getSystemTheme())
     }
-
     mediaQuery.addEventListener("change", handleChange)
     return () => {
       mediaQuery.removeEventListener("change", handleChange)
     }
-  }, [applyTheme, hydrated, theme])
+  }, [hydrated])
+
+  React.useEffect(() => {
+    if (!hydrated) return
+    applyTheme(theme)
+  }, [applyTheme, hydrated, theme, systemTheme])
 
   React.useEffect(() => {
     const handleStorageChange = (event: StorageEvent) => {
@@ -248,6 +288,17 @@ export function ThemeProvider({
         return
       }
 
+      if (event.key === sidebarActiveBarStorageKey) {
+        setSidebarActiveBarState(
+          event.newValue === "off"
+            ? false
+            : event.newValue === "on"
+              ? true
+              : defaultSidebarActiveBar
+        )
+        return
+      }
+
       if (event.key !== storageKey) return
 
       setThemeState(normalizeStoredTheme(event.newValue) ?? defaultTheme)
@@ -260,8 +311,10 @@ export function ThemeProvider({
   }, [
     accentStorageKey,
     defaultAccent,
+    defaultSidebarActiveBar,
     defaultSidebarStyle,
     defaultTheme,
+    sidebarActiveBarStorageKey,
     sidebarStyleStorageKey,
     storageKey,
   ])
@@ -269,13 +322,26 @@ export function ThemeProvider({
   const value = React.useMemo(
     () => ({
       theme,
+      resolvedTheme,
       setTheme,
       accent,
       setAccent,
       sidebarStyle,
       setSidebarStyle,
+      sidebarActiveBar,
+      setSidebarActiveBar,
     }),
-    [theme, setTheme, accent, setAccent, sidebarStyle, setSidebarStyle]
+    [
+      theme,
+      resolvedTheme,
+      setTheme,
+      accent,
+      setAccent,
+      sidebarStyle,
+      setSidebarStyle,
+      sidebarActiveBar,
+      setSidebarActiveBar,
+    ]
   )
 
   return (

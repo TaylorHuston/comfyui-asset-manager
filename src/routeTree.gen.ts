@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as BuildPromptRouteImport } from './routes/build-prompt'
 import { Route as TestComfyRouteImport } from './routes/test-comfy'
+import { Route as ApiGalleryIdRouteImport } from './routes/api/gallery/$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,35 +29,44 @@ const TestComfyRoute = TestComfyRouteImport.update({
   path: '/test-comfy',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGalleryIdRoute = ApiGalleryIdRouteImport.update({
+  id: '/api/gallery/$id',
+  path: '/api/gallery/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/build-prompt': typeof BuildPromptRoute
   '/test-comfy': typeof TestComfyRoute
+  '/api/gallery/$id': typeof ApiGalleryIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/build-prompt': typeof BuildPromptRoute
   '/test-comfy': typeof TestComfyRoute
+  '/api/gallery/$id': typeof ApiGalleryIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/build-prompt': typeof BuildPromptRoute
   '/test-comfy': typeof TestComfyRoute
+  '/api/gallery/$id': typeof ApiGalleryIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/build-prompt' | '/test-comfy'
+  fullPaths: '/' | '/build-prompt' | '/test-comfy' | '/api/gallery/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/build-prompt' | '/test-comfy'
-  id: '__root__' | '/' | '/build-prompt' | '/test-comfy'
+  to: '/' | '/build-prompt' | '/test-comfy' | '/api/gallery/$id'
+  id: '__root__' | '/' | '/build-prompt' | '/test-comfy' | '/api/gallery/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   BuildPromptRoute: typeof BuildPromptRoute
   TestComfyRoute: typeof TestComfyRoute
+  ApiGalleryIdRoute: typeof ApiGalleryIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -82,6 +92,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TestComfyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/gallery/$id': {
+      id: '/api/gallery/$id'
+      path: '/api/gallery/$id'
+      fullPath: '/api/gallery/$id'
+      preLoaderRoute: typeof ApiGalleryIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -89,6 +106,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   BuildPromptRoute: BuildPromptRoute,
   TestComfyRoute: TestComfyRoute,
+  ApiGalleryIdRoute: ApiGalleryIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

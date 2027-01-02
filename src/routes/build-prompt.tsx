@@ -1,17 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import {
   AlertCircleIcon,
   ImagesIcon,
+  LayoutGridIcon,
   SlidersHorizontalIcon,
 } from 'lucide-react'
 
 import { AppShell } from '@/components/AppShell'
+import { GalleryPane } from '@/components/GalleryPane'
 import PromptForm from '@/components/PromptForm'
 import { PaneTabBar } from '@/components/pane-tabs'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Separator } from '@/components/ui/separator'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { WorkspacePanes } from '@/components/workspace-panes'
 import { expandBatch, extractDefaults } from '@/lib/prompt-utils'
@@ -20,26 +31,126 @@ import {
   getComfyDetailsFn,
   submitPromptFn,
 } from '@/server/comfy'
+import { getGalleryFn, rescanGalleryFn } from '@/server/gallery'
 import { ANIMA_BASIC_BINDINGS } from '@/types'
-import type { AnimaFormValues, AnimaOverrides, BatchJob } from '@/types'
+import type {
+  AnimaFormValues,
+  AnimaOverrides,
+  BatchJob,
+  GalleryAsset,
+  GalleryListResult,
+  GallerySort,
+} from '@/types'
 import template from '../workflows/anima-base-template.json'
+
+const GALLERY_PAGE_SIZE = 60
 
 const defaults = extractDefaults(
   template,
   ANIMA_BASIC_BINDINGS,
 ) as AnimaFormValues
 
+type BuilderSnapshot = {
+  form: AnimaFormValues
+  selectedModels: string[]
+  selectedSamplers: string[]
+  selectedSchedulers: string[]
+  sourceAssetId: string | null
+  sourceFilename: string | null
+}
+
+function makeDefaultSnapshot(): BuilderSnapshot {
+  return {
+    form: { ...defaults },
+    selectedModels: [defaults.model],
+    selectedSamplers: [defaults.sampler],
+    selectedSchedulers: [defaults.scheduler],
+    sourceAssetId: null,
+    sourceFilename: null,
+  }
+}
+
+function assetToSnapshot(asset: GalleryAsset): BuilderSnapshot {
+  const nextForm: AnimaFormValues = {
+    model: asset.model ?? defaults.model,
+    sampler: asset.sampler ?? defaults.sampler,
+    scheduler: asset.scheduler ?? defaults.scheduler,
+    steps: asset.steps ?? defaults.steps,
+    cfg: asset.cfg ?? defaults.cfg,
+    seed: asset.seed ?? defaults.seed,
+    batch: asset.batch ?? defaults.batch,
+    width: asset.width ?? defaults.width,
+    height: asset.height ?? defaults.height,
+    positive: asset.positive ?? defaults.positive,
+    negative: asset.negative ?? defaults.negative,
+    immichTags: asset.immichTags ?? defaults.immichTags,
+    outputDir: asset.outputDir ?? defaults.outputDir,
+    fileName: asset.fileName ?? defaults.fileName,
+  }
+  return {
+    form: nextForm,
+    selectedModels: [nextForm.model],
+    selectedSamplers: [nextForm.sampler],
+    selectedSchedulers: [nextForm.scheduler],
+    sourceAssetId: asset.id,
+    sourceFilename: asset.filename,
+  }
+}
+
+function snapshotsEqual(
+  current: Pick<
+    BuilderSnapshot,
+    'form' | 'selectedModels' | 'selectedSamplers' | 'selectedSchedulers'
+  >,
+  baseline: Pick<
+    BuilderSnapshot,
+    'form' | 'selectedModels' | 'selectedSamplers' | 'selectedSchedulers'
+  >,
+): boolean {
+  for (const key of Object.keys(defaults) as (keyof AnimaFormValues)[]) {
+    if (current.form[key] !== baseline.form[key]) return false
+  }
+  const sameArray = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((item, idx) => item === b[idx])
+  return (
+    sameArray(current.selectedModels, baseline.selectedModels) &&
+    sameArray(current.selectedSamplers, baseline.selectedSamplers) &&
+    sameArray(current.selectedSchedulers, baseline.selectedSchedulers)
+  )
+}
+
 export const Route = createFileRoute('/build-prompt')({
-  loader: () => getComfyDetailsFn(),
+  loader: async () => {
+    const [comfy, initialGallery] = await Promise.all([
+      getComfyDetailsFn(),
+      getGalleryFn({ data: { limit: GALLERY_PAGE_SIZE, offset: 0 } }).catch(
+        (err): GalleryListResult => ({
+          configured: true,
+          totalCount: 0,
+          filteredCount: 0,
+          items: [],
+          facets: { models: [], samplers: [], schedulers: [] },
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Unable to load gallery index.',
+        }),
+      ),
+    ])
+    return { ...comfy, initialGallery }
+  },
   component: RouteComponent,
 })
 
 /**
- * Render the two-pane Anima workspace (Prompt Builder + Preview & Results)
- * while keeping form state lifted above WorkspacePanes so pane maximize or
- * mobile tab switches never discard unsaved edits.
+ * Unified two-pane Anima workspace:
+ * - Center (primary): Gallery with multi-facet filtering & metadata inspection
+ * - Right (secondary): Attached Builder and Preview & Results tabs
  */
 function RouteComponent() {
+  const { baseUrl, initialGallery, ...options } = Route.useLoaderData()
+
+  const [baseline, setBaseline] = useState<BuilderSnapshot>(makeDefaultSnapshot)
   const [form, setForm] = useState<AnimaFormValues>(defaults)
   const [selectedModels, setSelectedModels] = useState<string[]>([
     defaults.model,
@@ -50,11 +161,118 @@ function RouteComponent() {
   const [selectedSchedulers, setSelectedSchedulers] = useState<string[]>([
     defaults.scheduler,
   ])
+  const [sourceAssetId, setSourceAssetId] = useState<string | null>(null)
+  const [sourceFilename, setSourceFilename] = useState<string | null>(null)
 
+  const [rightTab, setRightTab] = useState<'builder' | 'preview'>('builder')
   const [jobs, setJobs] = useState<BatchJob[]>([])
   const [status, setStatus] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const { baseUrl, ...options } = Route.useLoaderData()
+
+  // Gallery state
+  const [gallery, setGallery] = useState<GalleryListResult>(initialGallery)
+  const [gallerySearch, setGallerySearch] = useState('')
+  const [galleryModels, setGalleryModels] = useState<string[]>([])
+  const [gallerySamplers, setGallerySamplers] = useState<string[]>([])
+  const [gallerySchedulers, setGallerySchedulers] = useState<string[]>([])
+  const [gallerySort, setGallerySort] = useState<GallerySort>('newest')
+  const [galleryLoading, setGalleryLoading] = useState(false)
+  const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null)
+  const [incompatibleNotice, setIncompatibleNotice] = useState<{
+    filename: string
+    reason: string
+  } | null>(null)
+  const [pendingOverwriteAsset, setPendingOverwriteAsset] =
+    useState<GalleryAsset | null>(null)
+
+  const galleryRequestSeq = useRef(0)
+  const isInitialFilterEffect = useRef(true)
+
+  const isDirty = !snapshotsEqual(
+    { form, selectedModels, selectedSamplers, selectedSchedulers },
+    baseline,
+  )
+
+  const fetchGallery = useCallback(
+    async (opts: {
+      search?: string
+      models?: string[]
+      samplers?: string[]
+      schedulers?: string[]
+      sort?: GallerySort
+      offset?: number
+      append?: boolean
+      rescan?: boolean
+    }) => {
+      const seq = ++galleryRequestSeq.current
+      setGalleryLoading(true)
+      try {
+        const query = {
+          search: opts.search ?? gallerySearch,
+          models: opts.models ?? galleryModels,
+          samplers: opts.samplers ?? gallerySamplers,
+          schedulers: opts.schedulers ?? gallerySchedulers,
+          sort: opts.sort ?? gallerySort,
+          limit: GALLERY_PAGE_SIZE,
+          offset: opts.offset ?? 0,
+        }
+        const next = opts.rescan
+          ? await rescanGalleryFn({ data: query })
+          : await getGalleryFn({ data: query })
+        if (seq !== galleryRequestSeq.current) return
+        setGallery((prev) =>
+          opts.append
+            ? { ...next, items: [...prev.items, ...next.items] }
+            : next,
+        )
+      } catch (err) {
+        if (seq !== galleryRequestSeq.current) return
+        setGallery((prev) => ({
+          ...prev,
+          error:
+            err instanceof Error ? err.message : 'Unable to refresh gallery.',
+        }))
+      } finally {
+        if (seq === galleryRequestSeq.current) {
+          setGalleryLoading(false)
+        }
+      }
+    },
+    [
+      galleryModels,
+      gallerySamplers,
+      gallerySchedulers,
+      gallerySearch,
+      gallerySort,
+    ],
+  )
+
+  useEffect(() => {
+    if (isInitialFilterEffect.current) {
+      isInitialFilterEffect.current = false
+      return
+    }
+    if (!gallery.configured) return
+    void fetchGallery({ offset: 0, append: false })
+  }, [
+    gallery.configured,
+    gallerySearch,
+    galleryModels,
+    gallerySamplers,
+    gallerySchedulers,
+    gallerySort,
+    fetchGallery,
+  ])
+
+  function applySnapshot(snap: BuilderSnapshot) {
+    setBaseline(snap)
+    setForm(snap.form)
+    setSelectedModels(snap.selectedModels)
+    setSelectedSamplers(snap.selectedSamplers)
+    setSelectedSchedulers(snap.selectedSchedulers)
+    setSourceAssetId(snap.sourceAssetId)
+    setSourceFilename(snap.sourceFilename)
+  }
 
   function updateField<TField extends keyof AnimaFormValues>(
     key: TField,
@@ -64,15 +282,52 @@ function RouteComponent() {
   }
 
   function resetDefaults() {
-    setForm(defaults)
-    setSelectedModels([defaults.model])
-    setSelectedSamplers([defaults.sampler])
-    setSelectedSchedulers([defaults.scheduler])
+    setIncompatibleNotice(null)
+    setSelectedAssetId(null)
+    applySnapshot(makeDefaultSnapshot())
+  }
+
+  function handleSelectGalleryAsset(asset: GalleryAsset) {
+    if (!asset.isAnimaCompatible) {
+      setSelectedAssetId(asset.id)
+      setIncompatibleNotice({
+        filename: asset.filename,
+        reason:
+          asset.incompatibleReason ??
+          'This image cannot be loaded into the Anima Prompt Builder.',
+      })
+      setRightTab('builder')
+      return
+    }
+    if (isDirty) {
+      setPendingOverwriteAsset(asset)
+      return
+    }
+    setSelectedAssetId(asset.id)
+    setIncompatibleNotice(null)
+    applySnapshot(assetToSnapshot(asset))
+    setRightTab('builder')
+  }
+
+  function confirmOverwriteFromGallery() {
+    if (!pendingOverwriteAsset) return
+    setSelectedAssetId(pendingOverwriteAsset.id)
+    setIncompatibleNotice(null)
+    applySnapshot(assetToSnapshot(pendingOverwriteAsset))
+    setPendingOverwriteAsset(null)
+    setRightTab('builder')
+  }
+
+  function clearGalleryFilters() {
+    setGallerySearch('')
+    setGalleryModels([])
+    setGallerySamplers([])
+    setGallerySchedulers([])
   }
 
   const overrides: AnimaOverrides = Object.fromEntries(
     (Object.keys(form) as (keyof AnimaFormValues)[])
-      .filter((k) => form[k] !== defaults[k])
+      .filter((k) => sourceAssetId !== null || form[k] !== defaults[k])
       .map((k) => [k, form[k]]),
   )
 
@@ -93,6 +348,7 @@ function RouteComponent() {
   async function handleQueue(batchRuns: AnimaOverrides[]) {
     setJobs([])
     setSubmitting(true)
+    setRightTab('preview')
     setStatus(
       `Queuing ${batchRuns.length} job${batchRuns.length === 1 ? '' : 's'}…`,
     )
@@ -171,6 +427,15 @@ function RouteComponent() {
   }, [pendingKey])
 
   const doneCount = jobs.filter((j) => j.state === 'done').length
+  const prevDoneCountRef = useRef(0)
+
+  useEffect(() => {
+    if (doneCount > prevDoneCountRef.current && gallery.configured) {
+      void fetchGallery({ offset: 0, append: false, rescan: true })
+    }
+    prevDoneCountRef.current = doneCount
+  }, [doneCount, gallery.configured, fetchGallery])
+
   const isErrorStatus =
     status?.startsWith('Error:') || status?.startsWith('Poll error:')
 
@@ -190,11 +455,19 @@ function RouteComponent() {
       fillViewport
       sidebarSummary={
         <div className="grid gap-2 px-2 text-xs">
-          <p className="font-medium text-muted-foreground">Current batch</p>
+          <p className="font-medium text-muted-foreground">Workspace status</p>
           <dl className="grid gap-1.5">
             <div className="flex items-center justify-between gap-2">
               <dt className="text-muted-foreground">Workflow</dt>
               <dd className="font-medium text-foreground">Anima</dd>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <dt className="text-muted-foreground">Gallery</dt>
+              <dd className="font-mono text-foreground tabular-nums">
+                {gallery.configured
+                  ? `${gallery.filteredCount} / ${gallery.totalCount}`
+                  : 'Unconfigured'}
+              </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
               <dt className="text-muted-foreground">Planned jobs</dt>
@@ -227,26 +500,101 @@ function RouteComponent() {
           </div>
         )}
         <WorkspacePanes
-          defaultSplit={[54, 46]}
-          minSizes={[340, 300]}
+          defaultSplit={[52, 48]}
+          minSizes={[320, 340]}
           primary={{
-            label: 'Prompt Builder',
+            label: 'Gallery',
             content: ({ action, isLeadingEdge }) => (
               <Tabs
-                defaultValue="builder"
+                defaultValue="gallery"
                 className="flex h-full min-h-0 flex-1 flex-col gap-0"
               >
                 <PaneTabBar leadingInset={isLeadingEdge} actions={action}>
-                  <TabsList variant="attached" aria-label="Builder pane">
+                  <TabsList variant="attached" aria-label="Gallery pane">
+                    <TabsTrigger value="gallery">
+                      <LayoutGridIcon aria-hidden="true" />
+                      Gallery
+                      {gallery.configured && (
+                        <span className="ml-1 rounded-full bg-primary/12 px-1.5 text-[11px] font-medium text-[color:var(--accent-ink,var(--primary))] tabular-nums">
+                          {gallery.filteredCount}
+                        </span>
+                      )}
+                    </TabsTrigger>
+                  </TabsList>
+                </PaneTabBar>
+                <TabsContent
+                  value="gallery"
+                  className="@container/gallery min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--uif-content-gutter)] py-5"
+                >
+                  <GalleryPane
+                    gallery={gallery}
+                    search={gallerySearch}
+                    selectedModels={galleryModels}
+                    selectedSamplers={gallerySamplers}
+                    selectedSchedulers={gallerySchedulers}
+                    sort={gallerySort}
+                    loading={galleryLoading}
+                    selectedAssetId={selectedAssetId}
+                    onSearchChange={setGallerySearch}
+                    onModelsChange={setGalleryModels}
+                    onSamplersChange={setGallerySamplers}
+                    onSchedulersChange={setGallerySchedulers}
+                    onSortChange={setGallerySort}
+                    onClearFilters={clearGalleryFilters}
+                    onRescan={() =>
+                      void fetchGallery({
+                        offset: 0,
+                        append: false,
+                        rescan: true,
+                      })
+                    }
+                    onLoadMore={() =>
+                      void fetchGallery({
+                        offset: gallery.items.length,
+                        append: true,
+                      })
+                    }
+                    onSelectAsset={handleSelectGalleryAsset}
+                  />
+                </TabsContent>
+              </Tabs>
+            ),
+          }}
+          secondary={{
+            label: 'Prompt Builder',
+            content: ({ action, isLeadingEdge }) => (
+              <Tabs
+                value={rightTab}
+                onValueChange={(value) => {
+                  if (value === 'builder' || value === 'preview') {
+                    setRightTab(value)
+                  }
+                }}
+                className="flex h-full min-h-0 flex-1 flex-col gap-0"
+              >
+                <PaneTabBar leadingInset={isLeadingEdge} actions={action}>
+                  <TabsList
+                    variant="attached"
+                    aria-label="Builder and preview pane"
+                  >
                     <TabsTrigger value="builder">
                       <SlidersHorizontalIcon aria-hidden="true" />
                       Prompt Builder
+                    </TabsTrigger>
+                    <TabsTrigger value="preview">
+                      <ImagesIcon aria-hidden="true" />
+                      Preview &amp; Results
+                      <span className="ml-1 rounded-full bg-primary/12 px-1.5 text-[11px] font-medium text-[color:var(--accent-ink,var(--primary))] tabular-nums">
+                        {jobs.length > 0
+                          ? `${doneCount}/${jobs.length}`
+                          : runs.length}
+                      </span>
                     </TabsTrigger>
                   </TabsList>
                 </PaneTabBar>
                 <TabsContent
                   value="builder"
-                  className="@container/builder min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--uif-content-gutter)] py-5"
+                  className="@container/builder min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--uif-inspector-gutter)] py-5"
                 >
                   <PromptForm
                     form={form}
@@ -256,6 +604,11 @@ function RouteComponent() {
                     selectedSchedulers={selectedSchedulers}
                     runCount={runs.length}
                     submitting={submitting}
+                    loadedFromFilename={sourceFilename}
+                    incompatibleNotice={incompatibleNotice}
+                    onDismissIncompatibleNotice={() =>
+                      setIncompatibleNotice(null)
+                    }
                     onUpdateField={updateField}
                     onModelsChange={setSelectedModels}
                     onSamplersChange={setSelectedSamplers}
@@ -264,40 +617,17 @@ function RouteComponent() {
                     onReset={resetDefaults}
                   />
                 </TabsContent>
-              </Tabs>
-            ),
-          }}
-          secondary={{
-            label: 'Preview & Results',
-            content: ({ action, isLeadingEdge }) => (
-              <Tabs
-                defaultValue="preview"
-                className="flex h-full min-h-0 flex-1 flex-col gap-0"
-              >
-                <PaneTabBar leadingInset={isLeadingEdge} actions={action}>
-                  <TabsList
-                    variant="attached"
-                    aria-label="Preview and results pane"
-                  >
-                    <TabsTrigger value="preview">
-                      <ImagesIcon aria-hidden="true" />
-                      Preview &amp; Results
-                      <span className="ml-1 rounded-full bg-primary/12 px-1.5 text-[11px] font-medium text-[color:var(--accent-ink,var(--primary))] tabular-nums">
-                        {jobs.length > 0 ? `${doneCount}/${jobs.length}` : runs.length}
-                      </span>
-                    </TabsTrigger>
-                  </TabsList>
-                </PaneTabBar>
                 <TabsContent
                   value="preview"
                   className="@container/results min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--uif-inspector-gutter)] py-5"
                 >
                   <div className="grid gap-5">
-
                     {jobs.length > 0 && (
                       <section className="grid gap-3">
                         <div className="flex items-center justify-between gap-2">
-                          <h2 className="text-sm font-semibold">Batch results</h2>
+                          <h2 className="text-sm font-semibold">
+                            Batch results
+                          </h2>
                           <p className="text-xs font-medium text-muted-foreground tabular-nums">
                             Completed {doneCount} / {jobs.length}
                           </p>
@@ -353,21 +683,21 @@ function RouteComponent() {
                       </section>
                     )}
 
-                    <Card>
-                      <CardHeader className="flex flex-row items-center justify-between gap-2">
-                        <CardTitle className="text-sm">
+                    {jobs.length > 0 && <Separator />}
+
+                    <section className="grid gap-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="font-heading text-sm font-semibold text-foreground">
                           Batch preview
-                        </CardTitle>
+                        </h2>
                         <Badge variant="secondary" className="tabular-nums">
                           {runs.length} {runs.length === 1 ? 'job' : 'jobs'}
                         </Badge>
-                      </CardHeader>
-                      <CardContent>
-                        <pre className="max-h-96 overflow-auto rounded-lg bg-background p-3 font-mono text-xs text-foreground ring-1 ring-border">
-                          {JSON.stringify(runs, null, 2)}
-                        </pre>
-                      </CardContent>
-                    </Card>
+                      </div>
+                      <pre className="max-h-96 overflow-auto rounded-lg bg-card p-3 font-mono text-xs text-foreground">
+                        {JSON.stringify(runs, null, 2)}
+                      </pre>
+                    </section>
                   </div>
                 </TabsContent>
               </Tabs>
@@ -375,6 +705,38 @@ function RouteComponent() {
           }}
         />
       </form>
+
+      <Dialog
+        open={pendingOverwriteAsset !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingOverwriteAsset(null)
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Replace unsaved Builder edits?</DialogTitle>
+            <DialogDescription>
+              You have unsaved changes in the Prompt Builder. Loading{' '}
+              <span className="font-mono text-foreground">
+                {pendingOverwriteAsset?.filename}
+              </span>{' '}
+              will replace your current form values without queueing a job.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPendingOverwriteAsset(null)}
+            >
+              Cancel
+            </Button>
+            <Button type="button" onClick={confirmOverwriteFromGallery}>
+              Replace edits
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </AppShell>
   )
 }

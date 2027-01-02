@@ -55,3 +55,56 @@ export type BatchJob = {
   state: 'pending' | 'done' | 'error'
   images: ComfyImage[]
 }
+
+export type GalleryAsset = {
+  id: string
+  filename: string
+  subfolder: string
+  relPath: string
+  mtimeMs: number
+  size: number
+  width: number | null
+  height: number | null
+  model: string | null
+  sampler: string | null
+  scheduler: string | null
+  steps: number | null
+  cfg: number | null
+  seed: number | null
+  batch: number | null
+  positive: string | null
+  negative: string | null
+  immichTags: string | null
+  outputDir: string | null
+  fileName: string | null
+  isAnimaCompatible: boolean
+  incompatibleReason: string | null
+  hasPromptMetadata: boolean
+}
+
+export type GalleryFacets = {
+  models: string[]
+  samplers: string[]
+  schedulers: string[]
+}
+
+export type GallerySort = 'newest' | 'oldest'
+
+export type GalleryQuery = {
+  search?: string
+  models?: string[]
+  samplers?: string[]
+  schedulers?: string[]
+  sort?: GallerySort
+  limit?: number
+  offset?: number
+}
+
+export type GalleryListResult = {
+  configured: boolean
+  totalCount: number
+  filteredCount: number
+  items: GalleryAsset[]
+  facets: GalleryFacets
+  error?: string
+}

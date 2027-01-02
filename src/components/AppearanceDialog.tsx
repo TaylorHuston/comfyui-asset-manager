@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Switch } from '@/components/ui/switch'
 import { cn } from '@/lib/utils'
 
 const modeOptions = [
@@ -49,8 +50,16 @@ export function AppearanceDialog({
   onOpenChange: (open: boolean) => void
   returnFocus?: RefObject<HTMLButtonElement | null>
 }) {
-  const { theme, setTheme, accent, setAccent, sidebarStyle, setSidebarStyle } =
-    useTheme()
+  const {
+    theme,
+    setTheme,
+    accent,
+    setAccent,
+    sidebarStyle,
+    setSidebarStyle,
+    sidebarActiveBar,
+    setSidebarActiveBar,
+  } = useTheme()
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -147,10 +156,10 @@ export function AppearanceDialog({
                     aria-pressed={active}
                     onClick={() => setSidebarStyle(option.value)}
                     className={cn(
-                      'grid gap-0.5 rounded-lg border p-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      'grid gap-0.5 rounded-lg p-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       active
-                        ? 'border-primary bg-primary/5 text-foreground'
-                        : 'border-border bg-card text-muted-foreground hover:text-foreground',
+                        ? 'bg-primary/10 text-foreground ring-1 ring-primary'
+                        : 'bg-muted/50 text-muted-foreground hover:bg-muted/80 hover:text-foreground',
                     )}
                   >
                     <span className="text-sm font-medium text-foreground">
@@ -163,6 +172,25 @@ export function AppearanceDialog({
                 )
               })}
             </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-lg bg-muted/50 p-3">
+            <div className="grid gap-0.5">
+              <span
+                id="sidebar-active-bar-label"
+                className="text-sm font-medium text-foreground"
+              >
+                Selected link accent
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Show the left accent bar on the active sidebar link.
+              </span>
+            </div>
+            <Switch
+              aria-labelledby="sidebar-active-bar-label"
+              checked={sidebarActiveBar}
+              onCheckedChange={setSidebarActiveBar}
+            />
           </div>
         </div>
       </DialogContent>
