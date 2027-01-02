@@ -66,6 +66,12 @@ export async function startFakeComfyUI() {
     response.setHeader('Content-Type', 'application/json')
     const readOnlyResponse = readOnlyResponses[request.url]
     if (request.method === 'GET' && readOnlyResponse) {
+      if (scenario?.failReadOnly) {
+        response
+          .writeHead(503)
+          .end(JSON.stringify({ error: 'Fixture ComfyUI unavailable' }))
+        return
+      }
       response.end(JSON.stringify(readOnlyResponse))
       return
     }
@@ -131,6 +137,7 @@ export async function startFakeComfyUI() {
       scenario = {
         submissions: [],
         rejectSubmission: undefined,
+        failReadOnly: false,
         history: new Map(),
         historyChecks: new Set(),
         historyEvents: new EventEmitter(),

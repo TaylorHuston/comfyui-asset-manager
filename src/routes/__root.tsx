@@ -3,13 +3,15 @@ import {
   Link,
   Scripts,
   createRootRoute,
+  useRouter,
 } from '@tanstack/react-router'
+import type { ErrorComponentProps } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
-import { AppShell } from '@/components/AppShell'
+import { AppShell, WorkspaceSidebarProvider } from '@/components/AppShell'
 import { ThemeProvider } from '@/components/theme-provider'
-import { buttonVariants } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import {
   Empty,
   EmptyContent,
@@ -17,7 +19,6 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import appCss from '../index.css?url'
 
@@ -38,6 +39,42 @@ function WorkspaceNotFound() {
           <EmptyContent>
             <Link to="/build-prompt" className={buttonVariants()}>
               Open Builder
+            </Link>
+          </EmptyContent>
+        </Empty>
+      </div>
+    </AppShell>
+  )
+}
+
+function WorkspaceError({ error, reset }: ErrorComponentProps) {
+  const router = useRouter()
+  const message =
+    error instanceof Error ? error.message : 'Unable to load workspace data.'
+
+  return (
+    <AppShell>
+      <div className="mx-auto flex w-full max-w-lg flex-1 items-center justify-center p-6">
+        <Empty className="w-full">
+          <EmptyHeader>
+            <EmptyTitle>Unable to load workspace</EmptyTitle>
+            <EmptyDescription>{message}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent className="flex flex-wrap items-center justify-center gap-2">
+            <Button
+              type="button"
+              onClick={() => {
+                reset()
+                void router.invalidate()
+              }}
+            >
+              Try again
+            </Button>
+            <Link
+              to="/test-comfy"
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              Open Diagnostics
             </Link>
           </EmptyContent>
         </Empty>
@@ -67,6 +104,7 @@ export const Route = createRootRoute({
       },
     ],
   }),
+  errorComponent: WorkspaceError,
   notFoundComponent: WorkspaceNotFound,
   shellComponent: RootDocument,
 })
@@ -81,8 +119,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
       <body className="min-h-dvh bg-background font-sans text-foreground antialiased">
         <ThemeProvider defaultTheme="system">
           <TooltipProvider>
-            {children}
-            <Toaster />
+            <WorkspaceSidebarProvider>{children}</WorkspaceSidebarProvider>
           </TooltipProvider>
         </ThemeProvider>
         <TanStackDevtools

@@ -1,5 +1,5 @@
-import { useRef, useState  } from 'react'
-import type {ReactNode} from 'react';
+import { createContext, useContext, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { Link, useRouterState } from '@tanstack/react-router'
 import { ActivityIcon, PaletteIcon, SlidersHorizontalIcon } from 'lucide-react'
 
@@ -32,6 +32,26 @@ const destinations = [
   },
 ] as const
 
+type WorkspaceSidebarState = {
+  sidebarOpen: boolean
+  setSidebarOpen: (open: boolean) => void
+}
+
+const WorkspaceSidebarContext = createContext<WorkspaceSidebarState | null>(null)
+
+export function WorkspaceSidebarProvider({
+  children,
+}: {
+  children: ReactNode
+}) {
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  return (
+    <WorkspaceSidebarContext.Provider value={{ sidebarOpen, setSidebarOpen }}>
+      {children}
+    </WorkspaceSidebarContext.Provider>
+  )
+}
+
 export function AppShell({
   fillViewport = false,
   sidebarSummary,
@@ -45,6 +65,7 @@ export function AppShell({
   const normalized = pathname.replace(/\/+$/, '') || '/build-prompt'
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const appearanceTriggerRef = useRef<HTMLButtonElement>(null)
+  const sharedSidebar = useContext(WorkspaceSidebarContext)
 
   const currentSection = destinations.find((item) => item.href === normalized)
 
@@ -92,6 +113,8 @@ export function AppShell({
         <WorkspaceFrame
           mainScroll={fillViewport ? 'fill' : 'scroll'}
           closeMobileOnChange={pathname}
+          sidebarOpen={sharedSidebar?.sidebarOpen}
+          onSidebarOpenChange={sharedSidebar?.setSidebarOpen}
           sidebarLabel="Workspace sidebar"
           sidebarTriggerLabel="Sidebar"
           sidebarHeader={

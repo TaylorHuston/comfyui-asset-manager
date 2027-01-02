@@ -1,4 +1,5 @@
-import type { ReactNode } from "react"
+import { cloneElement, isValidElement } from "react"
+import type { ReactElement, ReactNode } from "react"
 import { MenuIcon } from "lucide-react"
 
 import {
@@ -6,7 +7,7 @@ import {
   
 } from "@/components/navigation/destination-menu"
 import type {Destination} from "@/components/navigation/destination-menu";
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -53,17 +54,37 @@ export function TopNav({
         aria-label={label}
         className="hidden min-w-0 flex-1 flex-wrap items-center gap-1 lg:flex"
       >
-        {destinations.map(({ href, label: itemLabel, current, link }) => (
-          <Button
-            key={href}
-            variant={current ? "secondary" : "ghost"}
-            nativeButton={false}
-            aria-current={current}
-            render={link ?? <a href={href} />}
-          >
-            {itemLabel}
-          </Button>
-        ))}
+        {destinations.map(({ href, label: itemLabel, current, link }) => {
+          const linkClassName = buttonVariants({
+            variant: current ? "secondary" : "ghost",
+          })
+          if (isValidElement<{ className?: string }>(link)) {
+            const element = link as ReactElement<{
+              className?: string
+              "aria-current"?: Destination["current"]
+              children?: ReactNode
+            }>
+            return cloneElement(
+              element,
+              {
+                key: href,
+                className: cn(linkClassName, element.props.className),
+                "aria-current": current,
+              },
+              itemLabel
+            )
+          }
+          return (
+            <a
+              key={href}
+              href={href}
+              aria-current={current}
+              className={linkClassName}
+            >
+              {itemLabel}
+            </a>
+          )
+        })}
       </nav>
 
       {actions && (

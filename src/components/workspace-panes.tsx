@@ -164,15 +164,19 @@ function SplitWorkspace({
   const secondaryId = `${id}-secondary`
   const [primaryDefault, secondaryDefault] = defaultSplit
   const [primaryMinSize, secondaryMinSize] = minSizes
-  const defaultLayout = useMemo(
+  const splitLayout = useMemo(
     () => ({ [primaryId]: primaryDefault, [secondaryId]: secondaryDefault }),
     [primaryId, secondaryId, primaryDefault, secondaryDefault]
+  )
+  const initialLayout = useMemo(
+    () => ({ [primaryId]: 100, [secondaryId]: 0 }),
+    [primaryId, secondaryId]
   )
   const group = useGroupRef()
   const area = useRef<HTMLDivElement>(null)
   const primaryControl = useRef<HTMLButtonElement>(null)
   const secondaryControl = useRef<HTMLButtonElement>(null)
-  const lastSplit = useRef<Record<string, number>>(defaultLayout)
+  const lastSplit = useRef<Record<string, number>>(splitLayout)
   const mobileBarSlot = useWorkspaceMobileBar()
   const [canSplit, setCanSplit] = useState(false)
   const [desktopView, setDesktopView] = useState<PaneView>("split")
@@ -365,7 +369,7 @@ function SplitWorkspace({
       <ResizablePanelGroup
         groupRef={group}
         orientation={orientation}
-        defaultLayout={defaultLayout}
+        defaultLayout={initialLayout}
         onLayoutChanged={(layout, meta) => {
           if (split && meta.isUserInteraction) lastSplit.current = layout
         }}

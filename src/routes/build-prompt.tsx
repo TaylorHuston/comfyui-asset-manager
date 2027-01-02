@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import type { SubmitEvent } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import {
   AlertCircleIcon,
@@ -117,8 +116,7 @@ function RouteComponent() {
     }
   }
 
-  function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
-    e.preventDefault()
+  function handleQueueClick() {
     if (runs.length === 0) return
     void handleQueue(runs)
   }
@@ -173,7 +171,19 @@ function RouteComponent() {
   }, [pendingKey])
 
   const doneCount = jobs.filter((j) => j.state === 'done').length
-  const isErrorStatus = status?.startsWith('Error:') || status?.startsWith('Poll error:')
+  const isErrorStatus =
+    status?.startsWith('Error:') || status?.startsWith('Poll error:')
+
+  const statusAlert = status ? (
+    <Alert
+      role={isErrorStatus ? 'alert' : 'status'}
+      aria-live={isErrorStatus ? 'assertive' : 'polite'}
+      variant={isErrorStatus ? 'destructive' : 'default'}
+    >
+      {isErrorStatus && <AlertCircleIcon aria-hidden="true" />}
+      <AlertDescription>{status}</AlertDescription>
+    </Alert>
+  ) : null
 
   return (
     <AppShell
@@ -208,7 +218,7 @@ function RouteComponent() {
     >
       <h1 className="sr-only">Anima Prompt Builder</h1>
       <form
-        onSubmit={handleSubmit}
+        onSubmit={(e) => e.preventDefault()}
         className="flex h-full min-h-0 flex-1 flex-col"
       >
         <WorkspacePanes
@@ -216,7 +226,7 @@ function RouteComponent() {
           minSizes={[340, 300]}
           primary={{
             label: 'Prompt Builder',
-            content: ({ action, isLeadingEdge }) => (
+            content: ({ action, isLeadingEdge, canSplit }) => (
               <Tabs
                 defaultValue="builder"
                 className="flex h-full min-h-0 flex-1 flex-col gap-0"
@@ -233,27 +243,31 @@ function RouteComponent() {
                   value="builder"
                   className="@container/builder min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--uif-content-gutter)] py-5"
                 >
-                  <PromptForm
-                    form={form}
-                    options={options}
-                    selectedModels={selectedModels}
-                    selectedSamplers={selectedSamplers}
-                    selectedSchedulers={selectedSchedulers}
-                    runCount={runs.length}
-                    submitting={submitting}
-                    onUpdateField={updateField}
-                    onModelsChange={setSelectedModels}
-                    onSamplersChange={setSelectedSamplers}
-                    onSchedulersChange={setSelectedSchedulers}
-                    onReset={resetDefaults}
-                  />
+                  <div className="grid gap-5">
+                    {!canSplit && statusAlert}
+                    <PromptForm
+                      form={form}
+                      options={options}
+                      selectedModels={selectedModels}
+                      selectedSamplers={selectedSamplers}
+                      selectedSchedulers={selectedSchedulers}
+                      runCount={runs.length}
+                      submitting={submitting}
+                      onUpdateField={updateField}
+                      onModelsChange={setSelectedModels}
+                      onSamplersChange={setSelectedSamplers}
+                      onSchedulersChange={setSelectedSchedulers}
+                      onQueue={handleQueueClick}
+                      onReset={resetDefaults}
+                    />
+                  </div>
                 </TabsContent>
               </Tabs>
             ),
           }}
           secondary={{
             label: 'Preview & Results',
-            content: ({ action, isLeadingEdge }) => (
+            content: ({ action, isLeadingEdge, canSplit }) => (
               <Tabs
                 defaultValue="preview"
                 className="flex h-full min-h-0 flex-1 flex-col gap-0"
@@ -277,12 +291,7 @@ function RouteComponent() {
                   className="@container/results min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--uif-inspector-gutter)] py-5"
                 >
                   <div className="grid gap-5">
-                    {status && (
-                      <Alert variant={isErrorStatus ? 'destructive' : 'default'}>
-                        {isErrorStatus && <AlertCircleIcon aria-hidden="true" />}
-                        <AlertDescription>{status}</AlertDescription>
-                      </Alert>
-                    )}
+                    {canSplit && statusAlert}
 
                     {jobs.length > 0 && (
                       <section className="grid gap-3">

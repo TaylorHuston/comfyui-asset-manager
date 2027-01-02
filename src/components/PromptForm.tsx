@@ -23,6 +23,7 @@ export type PromptFormProps = {
   onModelsChange: (next: string[]) => void
   onSamplersChange: (next: string[]) => void
   onSchedulersChange: (next: string[]) => void
+  onQueue: () => void
   onReset: () => void
 }
 
@@ -42,6 +43,7 @@ export default function PromptForm({
   onModelsChange,
   onSamplersChange,
   onSchedulersChange,
+  onQueue,
   onReset,
 }: PromptFormProps) {
   const id = useId()
@@ -203,9 +205,10 @@ export default function PromptForm({
 
       <div className="flex flex-wrap items-center gap-2.5">
         <Button
-          type="submit"
+          type="button"
           size="comfortable"
           disabled={submitting || runCount === 0}
+          onClick={onQueue}
         >
           <PlayIcon data-icon="inline-start" aria-hidden="true" />
           {submitting
@@ -250,21 +253,19 @@ function MultiSelectList({
   }
 
   return (
-    <fieldset className="grid min-w-0 gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <legend className="text-xs font-medium text-foreground">
-          {label} ({selected.length} selected)
-        </legend>
-        <Button
-          type="button"
-          variant="ghost"
-          size="xs"
-          onClick={() => onChange([])}
-          className="text-muted-foreground"
-        >
-          Clear
-        </Button>
-      </div>
+    <fieldset className="relative grid min-w-0 gap-2">
+      <legend className="w-full pr-14 text-xs leading-6 font-medium text-foreground">
+        {label} ({selected.length} selected)
+      </legend>
+      <Button
+        type="button"
+        variant="ghost"
+        size="xs"
+        onClick={() => onChange([])}
+        className="absolute top-0 right-0 text-muted-foreground"
+      >
+        Clear
+      </Button>
 
       <div className="max-h-56 space-y-1 overflow-y-auto overscroll-contain rounded-lg border border-input/70 bg-background p-2 dark:bg-input/20">
         {options.map((opt) => (

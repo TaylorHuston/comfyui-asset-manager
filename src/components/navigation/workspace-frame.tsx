@@ -228,7 +228,7 @@ function WorkspaceFrameInner({
           data-state={open ? "expanded" : "collapsed"}
           style={{ "--workspace-sidebar-width": sidebarWidth } as CSSProperties}
           className={cn(
-            "shrink-0 overflow-hidden bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-linear motion-reduce:transition-none",
+            "hidden shrink-0 overflow-hidden bg-sidebar text-sidebar-foreground transition-[width] duration-200 ease-linear motion-reduce:transition-none md:block",
             open
               ? "w-(--workspace-sidebar-width) border-r border-sidebar-divider"
               : "w-0 border-r-0"
