@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import { Given, Then, When } from '@cucumber/cucumber'
 import template from '../fixtures/anima-template.json' with { type: 'json' }
-import { readPreview, selectOption } from '../support/builder.mjs'
+import {
+  ensureBuilderTab,
+  readPreview,
+  selectOption,
+} from '../support/builder.mjs'
 
 /** Read the axes from an actual submitted synthetic graph, not from the form. */
 function submittedConfigurations(submissions) {
@@ -29,6 +33,7 @@ When('I queue the {int} previewed job(s)', async function (count) {
   this.previewedConfigurations = preview.map(
     ({ model, sampler, scheduler }) => [model, sampler, scheduler],
   )
+  await ensureBuilderTab(this.page)
   await this.page
     .getByRole('button', {
       name: `Queue ${count} job${count === 1 ? '' : 's'}`,

@@ -279,8 +279,8 @@ export function GalleryPane({
       )}
 
       <Dialog open={filtersOpen} onOpenChange={setFiltersOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-3xl">
+          <DialogHeader className="shrink-0">
             <DialogTitle>Filter gallery</DialogTitle>
             <DialogDescription>
               Select one or more values per axis. Options within an axis match
@@ -288,7 +288,7 @@ export function GalleryPane({
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto overscroll-contain sm:grid-cols-3">
             <MultiSelectList
               label="Base Model"
               options={gallery.facets.models}
@@ -312,7 +312,7 @@ export function GalleryPane({
             />
           </div>
 
-          <DialogFooter className="items-center sm:justify-between">
+          <DialogFooter className="shrink-0 items-center sm:justify-between">
             <span className="text-xs text-muted-foreground tabular-nums">
               Showing {gallery.filteredCount} of {gallery.totalCount}{' '}
               {gallery.totalCount === 1 ? 'image' : 'images'}

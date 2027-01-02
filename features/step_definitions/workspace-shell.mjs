@@ -14,10 +14,13 @@ Then('I am in the Anima builder workspace', async function () {
     .getByRole('tab', { name: /^Gallery/ })
     .waitFor({ state: 'visible' })
   await this.page
-    .getByRole('tab', { name: 'Prompt Builder', exact: true })
+    .getByRole('tab', { name: 'Preview', exact: true })
     .waitFor({ state: 'visible' })
   await this.page
-    .getByRole('tab', { name: /^Preview & Results/ })
+    .getByRole('tab', { name: 'Prompt', exact: true })
+    .waitFor({ state: 'visible' })
+  await this.page
+    .getByRole('tab', { name: /^Jobs/ })
     .waitFor({ state: 'visible' })
 })
 
@@ -56,6 +59,7 @@ When(
 )
 
 Then('each batch axis exposes its accessible group name', async function () {
+  await ensureBuilderTab(this.page)
   for (const axis of ['Models', 'Samplers', 'Schedulers']) {
     const group = this.page.getByRole('group', {
       name: new RegExp(`^${axis} \\(`),
@@ -96,6 +100,7 @@ Then('{string} still includes {string}', async function (axis, option) {
 })
 
 When('I press Enter in the {string} field', async function (field) {
+  await ensureBuilderTab(this.page)
   const input = this.page.getByRole('textbox', { name: field, exact: true })
   await input.focus()
   await input.press('Enter')
@@ -164,6 +169,9 @@ When(
 )
 
 When('I click the {string} button', async function (label) {
+  if (label.startsWith('Queue ')) {
+    await ensureBuilderTab(this.page)
+  }
   await this.page.getByRole('button', { name: label, exact: true }).click()
 })
 

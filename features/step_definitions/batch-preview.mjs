@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import { Given, Then, When } from '@cucumber/cucumber'
 import { openAppPage } from '../support/app-page.mjs'
-import { batchAxis, readPreview, selectOption } from '../support/builder.mjs'
+import {
+  batchAxis,
+  ensureBuilderTab,
+  readPreview,
+  selectOption,
+} from '../support/builder.mjs'
 
 const workflowDefaults = {
   'File Name': 'fixture-image',
@@ -50,10 +55,12 @@ When('I also select the {string} scheduler', async function (scheduler) {
 })
 
 When('I set {string} to {string}', async function (field, value) {
+  await ensureBuilderTab(this.page)
   await builderField(this.page, field).fill(value)
 })
 
 When('I clear the {string} selection', async function (axis) {
+  await ensureBuilderTab(this.page)
   await batchAxis(this.page, axis)
     .getByRole('button', { name: 'Clear' })
     .click()
@@ -62,6 +69,7 @@ When('I clear the {string} selection', async function (axis) {
 When(
   'I replace the default batch selections with {string}, {string}, and {string}',
   async function (model, sampler, scheduler) {
+    await ensureBuilderTab(this.page)
     for (const [axis, option] of Object.entries({
       Models: model,
       Samplers: sampler,
@@ -76,10 +84,12 @@ When(
 )
 
 When('I reset to workflow defaults', async function () {
+  await ensureBuilderTab(this.page)
   await this.page.getByRole('button', { name: 'Reset defaults' }).click()
 })
 
 Then('the builder shows the workflow defaults', async function () {
+  await ensureBuilderTab(this.page)
   for (const [field, expectedValue] of Object.entries(workflowDefaults)) {
     const value = await builderField(this.page, field).inputValue()
     assert.equal(value, expectedValue, field)
@@ -124,6 +134,7 @@ Then(
 )
 
 Then('I can queue {int} job(s)', async function (count) {
+  await ensureBuilderTab(this.page)
   const button = this.page.getByRole('button', {
     name: `Queue ${count} job${count === 1 ? '' : 's'}`,
     exact: true,
@@ -137,6 +148,7 @@ Then('the preview is empty', async function () {
 })
 
 Then('I cannot queue the batch', async function () {
+  await ensureBuilderTab(this.page)
   const button = this.page.getByRole('button', {
     name: 'Queue 0 jobs',
     exact: true,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import {
   AlertCircleIcon,
+  EyeIcon,
   ImagesIcon,
   LayoutGridIcon,
   SlidersHorizontalIcon,
@@ -9,6 +10,7 @@ import {
 
 import { AppShell } from '@/components/AppShell'
 import { GalleryPane } from '@/components/GalleryPane'
+import { ImagePreviewPane } from '@/components/ImagePreviewPane'
 import PromptForm from '@/components/PromptForm'
 import { PaneTabBar } from '@/components/pane-tabs'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -145,7 +147,7 @@ export const Route = createFileRoute('/build-prompt')({
 /**
  * Unified two-pane Anima workspace:
  * - Center (primary): Gallery with multi-facet filtering & metadata inspection
- * - Right (secondary): Attached Builder and Preview & Results tabs
+ * - Right (secondary): Attached Preview, Prompt, and Jobs tabs
  */
 function RouteComponent() {
   const { baseUrl, initialGallery, ...options } = Route.useLoaderData()
@@ -164,7 +166,12 @@ function RouteComponent() {
   const [sourceAssetId, setSourceAssetId] = useState<string | null>(null)
   const [sourceFilename, setSourceFilename] = useState<string | null>(null)
 
-  const [rightTab, setRightTab] = useState<'builder' | 'preview'>('builder')
+  const [rightTab, setRightTab] = useState<'preview' | 'prompt' | 'jobs'>(
+    'preview',
+  )
+  const [narrowPane, setNarrowPane] = useState<'primary' | 'secondary'>(
+    'primary',
+  )
   const [jobs, setJobs] = useState<BatchJob[]>([])
   const [status, setStatus] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -177,7 +184,7 @@ function RouteComponent() {
   const [gallerySchedulers, setGallerySchedulers] = useState<string[]>([])
   const [gallerySort, setGallerySort] = useState<GallerySort>('newest')
   const [galleryLoading, setGalleryLoading] = useState(false)
-  const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null)
+  const [selectedAsset, setSelectedAsset] = useState<GalleryAsset | null>(null)
   const [incompatibleNotice, setIncompatibleNotice] = useState<{
     filename: string
     reason: string
@@ -225,6 +232,11 @@ function RouteComponent() {
             ? { ...next, items: [...prev.items, ...next.items] }
             : next,
         )
+        setSelectedAsset((prev) => {
+          if (!prev) return null
+          const updated = next.items.find((item) => item.id === prev.id)
+          return updated ?? prev
+        })
       } catch (err) {
         if (seq !== galleryRequestSeq.current) return
         setGallery((prev) => ({
@@ -283,39 +295,44 @@ function RouteComponent() {
 
   function resetDefaults() {
     setIncompatibleNotice(null)
-    setSelectedAssetId(null)
     applySnapshot(makeDefaultSnapshot())
   }
 
-  function handleSelectGalleryAsset(asset: GalleryAsset) {
+  function loadAssetIntoPrompt(asset: GalleryAsset) {
     if (!asset.isAnimaCompatible) {
-      setSelectedAssetId(asset.id)
       setIncompatibleNotice({
         filename: asset.filename,
         reason:
           asset.incompatibleReason ??
           'This image cannot be loaded into the Anima Prompt Builder.',
       })
-      setRightTab('builder')
+      setRightTab('prompt')
       return
     }
     if (isDirty) {
       setPendingOverwriteAsset(asset)
       return
     }
-    setSelectedAssetId(asset.id)
     setIncompatibleNotice(null)
     applySnapshot(assetToSnapshot(asset))
-    setRightTab('builder')
+    setRightTab('prompt')
+  }
+
+  function handleSelectGalleryAsset(asset: GalleryAsset) {
+    setSelectedAsset(asset)
+    setNarrowPane('secondary')
+    if (rightTab === 'prompt') {
+      loadAssetIntoPrompt(asset)
+    }
   }
 
   function confirmOverwriteFromGallery() {
     if (!pendingOverwriteAsset) return
-    setSelectedAssetId(pendingOverwriteAsset.id)
+    setSelectedAsset(pendingOverwriteAsset)
     setIncompatibleNotice(null)
     applySnapshot(assetToSnapshot(pendingOverwriteAsset))
     setPendingOverwriteAsset(null)
-    setRightTab('builder')
+    setRightTab('prompt')
   }
 
   function clearGalleryFilters() {
@@ -348,7 +365,7 @@ function RouteComponent() {
   async function handleQueue(batchRuns: AnimaOverrides[]) {
     setJobs([])
     setSubmitting(true)
-    setRightTab('preview')
+    setRightTab('jobs')
     setStatus(
       `Queuing ${batchRuns.length} job${batchRuns.length === 1 ? '' : 's'}…`,
     )
@@ -502,6 +519,8 @@ function RouteComponent() {
         <WorkspacePanes
           defaultSplit={[52, 48]}
           minSizes={[320, 340]}
+          narrowView={narrowPane}
+          onNarrowViewChange={setNarrowPane}
           primary={{
             label: 'Gallery',
             content: ({ action, isLeadingEdge }) => (
@@ -534,7 +553,7 @@ function RouteComponent() {
                     selectedSchedulers={gallerySchedulers}
                     sort={gallerySort}
                     loading={galleryLoading}
-                    selectedAssetId={selectedAssetId}
+                    selectedAssetId={selectedAsset?.id ?? null}
                     onSearchChange={setGallerySearch}
                     onModelsChange={setGalleryModels}
                     onSamplersChange={setGallerySamplers}
@@ -566,7 +585,11 @@ function RouteComponent() {
               <Tabs
                 value={rightTab}
                 onValueChange={(value) => {
-                  if (value === 'builder' || value === 'preview') {
+                  if (
+                    value === 'preview' ||
+                    value === 'prompt' ||
+                    value === 'jobs'
+                  ) {
                     setRightTab(value)
                   }
                 }}
@@ -575,15 +598,19 @@ function RouteComponent() {
                 <PaneTabBar leadingInset={isLeadingEdge} actions={action}>
                   <TabsList
                     variant="attached"
-                    aria-label="Builder and preview pane"
+                    aria-label="Preview, Prompt, and Jobs pane"
                   >
-                    <TabsTrigger value="builder">
-                      <SlidersHorizontalIcon aria-hidden="true" />
-                      Prompt Builder
-                    </TabsTrigger>
                     <TabsTrigger value="preview">
+                      <EyeIcon aria-hidden="true" />
+                      Preview
+                    </TabsTrigger>
+                    <TabsTrigger value="prompt">
+                      <SlidersHorizontalIcon aria-hidden="true" />
+                      Prompt
+                    </TabsTrigger>
+                    <TabsTrigger value="jobs">
                       <ImagesIcon aria-hidden="true" />
-                      Preview &amp; Results
+                      Jobs
                       <span className="ml-1 rounded-full bg-primary/12 px-1.5 text-[11px] font-medium text-[color:var(--accent-ink,var(--primary))] tabular-nums">
                         {jobs.length > 0
                           ? `${doneCount}/${jobs.length}`
@@ -593,7 +620,20 @@ function RouteComponent() {
                   </TabsList>
                 </PaneTabBar>
                 <TabsContent
-                  value="builder"
+                  value="preview"
+                  className="@container/preview min-h-0 min-w-0 flex-1 overflow-hidden px-[var(--uif-inspector-gutter)] py-4"
+                >
+                  <ImagePreviewPane
+                    asset={selectedAsset}
+                    isLoadedInPrompt={
+                      selectedAsset !== null &&
+                      sourceAssetId === selectedAsset.id
+                    }
+                    onLoadIntoPrompt={loadAssetIntoPrompt}
+                  />
+                </TabsContent>
+                <TabsContent
+                  value="prompt"
                   className="@container/builder min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-[var(--uif-inspector-gutter)] py-5"
                 >
                   <PromptForm
@@ -618,7 +658,7 @@ function RouteComponent() {
                   />
                 </TabsContent>
                 <TabsContent
-                  value="preview"
+                  value="jobs"
                   className="@container/results min-h-0 flex-1 overflow-y-auto overscroll-contain px-[var(--uif-inspector-gutter)] py-5"
                 >
                   <div className="grid gap-5">
