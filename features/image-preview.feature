@@ -82,6 +82,8 @@ Feature: Inspect gallery images in a fitted Preview tab and 1:1 full-resolution 
     And I open the 1:1 full-resolution lightbox from the image preview
     Then the 1:1 lightbox is open for "small-icon.png"
     And the 1:1 lightbox image renders at exact 120 by 90 pixels
+    When I click directly on the 1:1 lightbox image
+    Then the 1:1 lightbox is open for "small-icon.png"
     When I press Escape to close the 1:1 lightbox
     Then the 1:1 lightbox is closed
     And focus returns to the preview image trigger
@@ -104,6 +106,8 @@ Feature: Inspect gallery images in a fitted Preview tab and 1:1 full-resolution 
     And the 1:1 lightbox starts scrolled toward the center
     When I drag to pan the 1:1 lightbox image by 180 horizontally and 120 vertically
     Then the 1:1 lightbox remains open and its scroll position changed
+    When I click directly on the 1:1 lightbox image
+    Then the 1:1 lightbox is open for "large-poster.png"
     When I click the 1:1 lightbox close button
     Then the 1:1 lightbox is closed
     And the image preview shows "large-poster.png"

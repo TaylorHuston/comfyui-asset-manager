@@ -28,9 +28,13 @@ export function ImageLightbox({
   const viewportRef = useRef<HTMLDivElement>(null)
   const imgRef = useRef<HTMLImageElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  const assetKey = `${asset.id}:${asset.mtimeMs}`
 
   const [measuredDims, setMeasuredDims] = useState<{
-    assetId: string
+    assetKey: string
     width: number
     height: number
   } | null>(null)
@@ -53,10 +57,11 @@ export function ImageLightbox({
     startScrollTop: 0,
     moved: false,
   })
+  const startedOnBackdropRef = useRef(false)
   const suppressNextBackdropClickRef = useRef(false)
 
   const naturalDims =
-    measuredDims && measuredDims.assetId === asset.id
+    measuredDims && measuredDims.assetKey === assetKey
       ? { width: measuredDims.width, height: measuredDims.height }
       : asset.width && asset.height
         ? { width: asset.width, height: asset.height }
@@ -79,7 +84,7 @@ export function ImageLightbox({
     const img = imgRef.current
     if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
       setMeasuredDims({
-        assetId: asset.id,
+        assetKey,
         width: img.naturalWidth,
         height: img.naturalHeight,
       })
@@ -87,7 +92,7 @@ export function ImageLightbox({
     requestAnimationFrame(() => {
       centerViewport()
     })
-  }, [asset.id, centerViewport])
+  }, [assetKey, centerViewport])
 
   useEffect(() => {
     if (!open) return
@@ -108,7 +113,27 @@ export function ImageLightbox({
       if (event.key === 'Escape') {
         event.preventDefault()
         event.stopPropagation()
-        onClose()
+        onCloseRef.current()
+        return
+      }
+
+      if (event.key === 'Tab') {
+        const focusables = [closeButtonRef.current, viewportRef.current].filter(
+          (el): el is HTMLButtonElement | HTMLDivElement => el !== null,
+        )
+        if (focusables.length === 0) return
+        event.preventDefault()
+        const currentIndex = focusables.indexOf(
+          document.activeElement as HTMLButtonElement | HTMLDivElement,
+        )
+        const nextIndex = event.shiftKey
+          ? currentIndex <= 0
+            ? focusables.length - 1
+            : currentIndex - 1
+          : currentIndex === -1 || currentIndex >= focusables.length - 1
+            ? 0
+            : currentIndex + 1
+        focusables[nextIndex].focus({ preventScroll: true })
       }
     }
 
@@ -120,13 +145,14 @@ export function ImageLightbox({
       document.body.style.overflow = previousOverflow
       triggerToRestore?.focus({ preventScroll: true })
     }
-  }, [open, onClose, returnFocusRef, centerViewport, syncImageDimsAndCenter])
+  }, [open, assetKey, returnFocusRef, centerViewport, syncImageDimsAndCenter])
 
   if (!open || typeof document === 'undefined') {
     return null
   }
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    startedOnBackdropRef.current = event.target === event.currentTarget
     // Let touch devices use native scroll panning; drag-pan for mouse/pen.
     if (event.pointerType === 'touch' || event.button !== 0) return
     const el = viewportRef.current
@@ -142,7 +168,6 @@ export function ImageLightbox({
       moved: false,
     }
     suppressNextBackdropClickRef.current = false
-    el.setPointerCapture(event.pointerId)
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
@@ -153,12 +178,12 @@ export function ImageLightbox({
 
     const dx = event.clientX - state.startX
     const dy = event.clientY - state.startY
-    if (
-      !state.moved &&
-      Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX
-    ) {
+    if (!state.moved && Math.hypot(dx, dy) >= DRAG_THRESHOLD_PX) {
       state.moved = true
       setDragging(true)
+      if (!el.hasPointerCapture(event.pointerId)) {
+        el.setPointerCapture(event.pointerId)
+      }
     }
 
     if (state.moved) {
@@ -190,12 +215,14 @@ export function ImageLightbox({
   }
 
   function handleViewportClick(event: React.MouseEvent<HTMLDivElement>) {
+    const startedOnBackdrop = startedOnBackdropRef.current
+    startedOnBackdropRef.current = false
     if (suppressNextBackdropClickRef.current) {
       suppressNextBackdropClickRef.current = false
       return
     }
-    if (event.target === event.currentTarget) {
-      onClose()
+    if (startedOnBackdrop && event.target === event.currentTarget) {
+      onCloseRef.current()
     }
   }
 
@@ -205,10 +232,10 @@ export function ImageLightbox({
       aria-modal="true"
       aria-label={`Full-resolution preview: ${asset.filename}`}
       data-slot="image-lightbox"
-      className="fixed inset-0 z-[70] bg-black/92 text-white"
+      className="fixed inset-0 z-[70] flex flex-col bg-black/92 text-white"
     >
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-10 flex items-center justify-between gap-3 p-3">
-        <div className="pointer-events-auto flex min-w-0 items-center gap-2 rounded-lg bg-black/75 px-3 py-1.5 text-xs text-white/90 ring-1 ring-white/15 backdrop-blur-xs">
+      <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-black/90 px-3 py-2">
+        <div className="flex min-w-0 items-center gap-2 text-xs text-white/90">
           <span className="truncate font-mono font-medium">
             {asset.filename}
           </span>
@@ -231,8 +258,8 @@ export function ImageLightbox({
           variant="ghost"
           size="icon"
           aria-label="Close full-resolution preview"
-          onClick={onClose}
-          className="pointer-events-auto shrink-0 bg-black/75 text-white ring-1 ring-white/15 hover:bg-white/20 hover:text-white"
+          onClick={() => onCloseRef.current()}
+          className="shrink-0 text-white ring-1 ring-white/15 hover:bg-white/20 hover:text-white"
         >
           <XIcon aria-hidden="true" />
         </Button>
@@ -240,20 +267,22 @@ export function ImageLightbox({
 
       <div
         ref={viewportRef}
+        tabIndex={0}
+        aria-label="Pannable 1:1 image viewport"
         data-slot="image-lightbox-viewport"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={finishDrag}
         onPointerCancel={finishDrag}
         onClick={handleViewportClick}
-        className={`flex h-full w-full overflow-auto select-none ${
+        className={`flex min-h-0 flex-1 overflow-auto outline-none select-none focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:ring-inset ${
           dragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
       >
         <img
           ref={imgRef}
-          key={asset.id}
-          src={`/api/gallery/${asset.id}`}
+          key={assetKey}
+          src={`/api/gallery/${asset.id}?v=${asset.mtimeMs}`}
           alt={asset.filename}
           draggable={false}
           onLoad={syncImageDimsAndCenter}

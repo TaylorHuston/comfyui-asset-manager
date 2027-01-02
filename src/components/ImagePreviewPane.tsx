@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import {
   AlertCircleIcon,
   ImageIcon,
@@ -34,11 +34,15 @@ export function ImagePreviewPane({
   onLoadIntoPrompt,
 }: ImagePreviewPaneProps) {
   const triggerRef = useRef<HTMLButtonElement>(null)
-  const [failedAssetId, setFailedAssetId] = useState<string | null>(null)
+  const [failedAssetKey, setFailedAssetKey] = useState<string | null>(null)
   const [lightboxState, setLightboxState] = useState<{
-    assetId: string
+    assetKey: string
     open: boolean
   } | null>(null)
+
+  const handleCloseLightbox = useCallback(() => {
+    setLightboxState((prev) => (prev ? { ...prev, open: false } : null))
+  }, [])
 
   if (!asset) {
     return (
@@ -58,12 +62,13 @@ export function ImagePreviewPane({
     )
   }
 
-  const hasLoadError = failedAssetId === asset.id
+  const assetKey = `${asset.id}:${asset.mtimeMs}`
+  const hasLoadError = failedAssetKey === assetKey
   const isLightboxOpen =
     !hasLoadError &&
     lightboxState !== null &&
     lightboxState.open &&
-    lightboxState.assetId === asset.id
+    lightboxState.assetKey === assetKey
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col gap-3">
@@ -135,15 +140,15 @@ export function ImagePreviewPane({
             type="button"
             aria-label={`Inspect ${asset.filename} at 1:1 full resolution`}
             onClick={() =>
-              setLightboxState({ assetId: asset.id, open: true })
+              setLightboxState({ assetKey, open: true })
             }
             className="flex h-full w-full cursor-zoom-in items-center justify-center overflow-hidden rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <img
-              key={asset.id}
-              src={`/api/gallery/${asset.id}`}
+              key={assetKey}
+              src={`/api/gallery/${asset.id}?v=${asset.mtimeMs}`}
               alt={asset.filename}
-              onError={() => setFailedAssetId(asset.id)}
+              onError={() => setFailedAssetKey(assetKey)}
               className="max-h-full max-w-full object-contain"
             />
           </button>
@@ -153,11 +158,7 @@ export function ImagePreviewPane({
       <ImageLightbox
         asset={asset}
         open={isLightboxOpen}
-        onClose={() =>
-          setLightboxState((prev) =>
-            prev ? { ...prev, open: false } : null,
-          )
-        }
+        onClose={handleCloseLightbox}
         returnFocusRef={triggerRef}
       />
     </div>

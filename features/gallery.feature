@@ -93,7 +93,8 @@ Feature: Browse, filter, and load ComfyUI outputs from the workspace gallery
     Then I am asked to confirm replacing unsaved Builder edits
     When I cancel replacing Builder edits
     Then "Positive Prompt" still has the value "My unsaved draft"
-    And the image preview shows "mountain.png"
+    When I switch to the "Preview" tab
+    Then the image preview shows "mountain.png"
     When I switch to the "Prompt" tab
     And I click the gallery image "mountain.png"
     And I confirm replacing Builder edits

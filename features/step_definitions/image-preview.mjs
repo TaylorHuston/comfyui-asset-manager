@@ -65,7 +65,11 @@ Then('the {string} tab is active', async function (tabName) {
 })
 
 Then('the image preview shows its empty state', async function () {
-  await ensureImagePreviewTab(this.page)
+  const previewTab = this.page.getByRole('tab', {
+    name: 'Preview',
+    exact: true,
+  })
+  assert.equal(await previewTab.getAttribute('aria-selected'), 'true')
   await this.page
     .getByText('Select an image from the gallery to preview it.', {
       exact: true,
@@ -74,7 +78,11 @@ Then('the image preview shows its empty state', async function () {
 })
 
 Then('the image preview shows {string}', async function (filename) {
-  await ensureImagePreviewTab(this.page)
+  const previewTab = this.page.getByRole('tab', {
+    name: 'Preview',
+    exact: true,
+  })
+  assert.equal(await previewTab.getAttribute('aria-selected'), 'true')
   const trigger = this.page.getByRole('button', {
     name: `Inspect ${filename} at 1:1 full resolution`,
     exact: true,
@@ -91,7 +99,11 @@ Then('the image preview shows {string}', async function (filename) {
 Then(
   'the image preview shows {string} sized {int} by {int} fitted inside the pane',
   async function (filename, width, height) {
-    await ensureImagePreviewTab(this.page)
+    const previewTab = this.page.getByRole('tab', {
+      name: 'Preview',
+      exact: true,
+    })
+    assert.equal(await previewTab.getAttribute('aria-selected'), 'true')
     await this.page
       .getByText(`${width} × ${height}`, { exact: true })
       .waitFor({ state: 'visible' })
@@ -153,7 +165,11 @@ When(
 Then(
   '{string} is disabled with incompatible metadata explanation',
   async function (buttonLabel) {
-    await ensureImagePreviewTab(this.page)
+    const previewTab = this.page.getByRole('tab', {
+      name: 'Preview',
+      exact: true,
+    })
+    assert.equal(await previewTab.getAttribute('aria-selected'), 'true')
     const button = this.page.getByRole('button', {
       name: buttonLabel,
       exact: true,
@@ -169,7 +185,11 @@ Then(
 Then(
   'the image preview shows an unreadable image fallback without a lightbox trigger',
   async function () {
-    await ensureImagePreviewTab(this.page)
+    const previewTab = this.page.getByRole('tab', {
+      name: 'Preview',
+      exact: true,
+    })
+    assert.equal(await previewTab.getAttribute('aria-selected'), 'true')
     await this.page
       .getByText('Image could not be displayed', { exact: true })
       .waitFor({ state: 'visible' })
@@ -292,6 +312,18 @@ When('I click the 1:1 lightbox backdrop outside the image', async function () {
   const box = await viewport.boundingBox()
   assert.ok(box)
   await this.page.mouse.click(box.x + 12, box.y + box.height - 12)
+})
+
+When('I click directly on the 1:1 lightbox image', async function () {
+  const img = this.page.locator('[data-slot="image-lightbox"] img')
+  const box = await img.boundingBox()
+  assert.ok(box)
+  const viewport = this.page.locator('[data-slot="image-lightbox-viewport"]')
+  const vpBox = await viewport.boundingBox()
+  assert.ok(vpBox)
+  const clickX = Math.max(vpBox.x + 10, Math.min(vpBox.x + vpBox.width - 10, box.x + box.width / 2))
+  const clickY = Math.max(vpBox.y + 10, Math.min(vpBox.y + vpBox.height - 10, box.y + box.height / 2))
+  await this.page.mouse.click(clickX, clickY)
 })
 
 Then('focus returns to the preview image trigger', async function () {
