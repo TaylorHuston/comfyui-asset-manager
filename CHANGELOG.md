@@ -6,6 +6,8 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 
 ## [Unreleased]
 
+## [0.1.0] - 2027-01-01
+
 ### Added
 
 - Shared UI Foundations workspace shell (`AppFrame`, `TopNav`, collapsible desktop sidebar with cross-route state persistence, and mobile slide-over navigation drawer) with direct navigation between **Builder** (`/build-prompt`) and **Diagnostics** (`/test-comfy`).
@@ -17,8 +19,13 @@ This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) an
 ### Changed
 
 - Opening `/` now redirects directly to `/build-prompt` as the single canonical Builder route without submitting work.
-- Replaced implicit `<form>` Enter submission on single-line settings inputs (`File Name`, `Output Directory`) with an explicit Queue button action to prevent accidental ComfyUI submissions.
+- Replaced implicit `<form>` Enter submission on single-line settings inputs (`File Name`, `Output Directory`) with an explicit Queue button action that still runs native HTML form validation (`reportValidity()`) before queueing.
 - Migrated legacy `localStorage.theme === "auto"` values to resolve as `"system"`.
+
+### Fixed
+
+- Forwarded `orientation` to Base UI `TabsPrimitive.Root` in `src/components/ui/tabs.tsx`.
+- Wrapped long unbroken model filenames in the Diagnostics workflow options list so they remain readable on mobile viewports.
 
 ### Removed
 
