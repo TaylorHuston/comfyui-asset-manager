@@ -192,15 +192,19 @@ export function AppearanceDialog({
               aria-checked={sidebarActiveBar}
               onClick={() => setSidebarActiveBar(!sidebarActiveBar)}
               className={cn(
-                'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-transparent transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-                sidebarActiveBar ? 'bg-primary' : 'bg-input',
+                'relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                sidebarActiveBar
+                  ? 'border-primary bg-primary dark:border-accent-ink dark:bg-accent-ink'
+                  : 'border-input bg-input/70',
               )}
             >
               <span
                 aria-hidden="true"
                 className={cn(
-                  'pointer-events-none block size-4 rounded-full bg-background shadow-sm transition-transform',
-                  sidebarActiveBar ? 'translate-x-4' : 'translate-x-0.5',
+                  'pointer-events-none block size-4 rounded-full shadow-sm transition-transform',
+                  sidebarActiveBar
+                    ? 'translate-x-4 bg-primary-foreground dark:bg-zinc-950'
+                    : 'translate-x-0.5 bg-background',
                 )}
               />
             </button>

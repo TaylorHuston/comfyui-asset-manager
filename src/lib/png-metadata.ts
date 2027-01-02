@@ -7,7 +7,11 @@ const PNG_SIGNATURE = new Uint8Array([
 ])
 
 /** Bump whenever extraction logic changes so cached SQLite indexes re-parse automatically. */
-export const PNG_METADATA_PARSER_VERSION = 3
+export const PNG_METADATA_PARSER_VERSION = 4
+
+const MAX_INFLATED_CHUNK_BYTES = 2 * 1024 * 1024
+const MAX_GRAPH_STEPS = 200
+const MAX_RESOLVED_TEXT_LENGTH = 64 * 1024
 
 const INPUT_PARAMETERS_OUTPUT_KEYS = [
   'seed',
@@ -108,10 +112,12 @@ function readPngTextChunks(buf: Uint8Array): {
       if (sep > 0 && sep + 2 <= chunk.length) {
         const key = latin1.decode(chunk.subarray(0, sep))
         try {
-          const inflated = inflateSync(chunk.subarray(sep + 2))
+          const inflated = inflateSync(chunk.subarray(sep + 2), {
+            maxOutputLength: MAX_INFLATED_CHUNK_BYTES,
+          })
           textChunks.set(key, latin1.decode(inflated))
         } catch {
-          // Ignore corrupt compressed text chunk without failing the whole file.
+          // Ignore corrupt or oversized compressed text chunk without failing the whole file.
         }
       }
     } else if (type === 'iTXt') {
@@ -126,10 +132,16 @@ function readPngTextChunks(buf: Uint8Array): {
             const rawText = chunk.subarray(translatedEnd + 1)
             try {
               const textBytes =
-                compressionFlag === 1 ? inflateSync(rawText) : rawText
-              textChunks.set(key, utf8.decode(textBytes))
+                compressionFlag === 1
+                  ? inflateSync(rawText, {
+                      maxOutputLength: MAX_INFLATED_CHUNK_BYTES,
+                    })
+                  : rawText
+              if (textBytes.byteLength <= MAX_INFLATED_CHUNK_BYTES) {
+                textChunks.set(key, utf8.decode(textBytes))
+              }
             } catch {
-              // Ignore corrupt compressed iTXt chunk.
+              // Ignore corrupt or oversized compressed iTXt chunk.
             }
           }
         }
@@ -167,6 +179,37 @@ function asNumber(value: unknown): number | null {
     if (Number.isFinite(parsed)) return parsed
   }
   return null
+}
+
+/** Accept only exact JS safe integers so SQLite INTEGER reads never throw ERR_OUT_OF_RANGE. */
+function asSafeInt(value: unknown): number | null {
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (!/^-?\d+$/.test(trimmed)) return null
+    try {
+      const big = BigInt(trimmed)
+      if (
+        big < BigInt(Number.MIN_SAFE_INTEGER) ||
+        big > BigInt(Number.MAX_SAFE_INTEGER)
+      ) {
+        return null
+      }
+      return Number(big)
+    } catch {
+      return null
+    }
+  }
+  if (typeof value === 'number' && Number.isSafeInteger(value)) {
+    return value
+  }
+  return null
+}
+
+function clampText(text: string | null): string | null {
+  if (text === null) return null
+  return text.length > MAX_RESOLVED_TEXT_LENGTH
+    ? text.slice(0, MAX_RESOLVED_TEXT_LENGTH)
+    : text
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -219,12 +262,18 @@ function extractAnimaValues(
     }
     if (
       field === 'steps' ||
-      field === 'cfg' ||
       field === 'seed' ||
       field === 'batch' ||
       field === 'width' ||
       field === 'height'
     ) {
+      const num = asSafeInt(raw)
+      if (num === null) {
+        missing.push(binding.title)
+        continue
+      }
+      result[field] = num
+    } else if (field === 'cfg') {
       const num = asNumber(raw)
       if (num === null) {
         missing.push(binding.title)
@@ -254,11 +303,6 @@ function extractAnimaValues(
   }
 
   return { values: result as AnimaFormValues }
-}
-
-/** Check whether an embedded ComfyUI prompt graph matches all `$`-titled Anima bindings. */
-export function hasAnimaTemplateBindings(prompt: ComfyPrompt): boolean {
-  return 'values' in extractAnimaValues(prompt)
 }
 
 type ParametersFallback = {
@@ -343,25 +387,34 @@ function parseParametersText(raw: string | undefined): ParametersFallback {
     model: asCleanFacet(kv.get('model')),
     sampler: asCleanFacet(kv.get('sampler')),
     scheduler: asCleanFacet(kv.get('schedule type') ?? kv.get('scheduler')),
-    steps: asNumber(kv.get('steps')),
+    steps: asSafeInt(kv.get('steps')),
     cfg: asNumber(kv.get('cfg scale')),
-    seed: asNumber(kv.get('seed')),
+    seed: asSafeInt(kv.get('seed')),
     width,
     height,
-    positive,
-    negative,
+    positive: clampText(positive),
+    negative: clampText(negative),
   }
 }
 
-/** Resolve a literal value or wired ComfyUI link tuple `[nodeId, outputSlot]`. */
+type ResolveBudget = { steps: number }
+
+/** Resolve a literal value or wired ComfyUI link tuple `[nodeId, outputSlot]` within a bounded work budget. */
 function resolveScalar(
   prompt: ComfyPrompt,
   raw: unknown,
   visited = new Set<string>(),
+  budget: ResolveBudget = { steps: 0 },
 ): string | number | null {
-  if (typeof raw === 'string') return raw
+  if (typeof raw === 'string') return clampText(raw)
   if (typeof raw === 'number' && Number.isFinite(raw)) return raw
-  if (!isLinkTuple(raw) || visited.size > 24) return null
+  if (
+    !isLinkTuple(raw) ||
+    visited.size > 24 ||
+    ++budget.steps > MAX_GRAPH_STEPS
+  ) {
+    return null
+  }
 
   const [nodeId, slotIndex] = raw
   const visitKey = `${nodeId}:${slotIndex}`
@@ -376,34 +429,34 @@ function resolveScalar(
 
   if (type === 'Input Parameters (Image Saver)') {
     const key = INPUT_PARAMETERS_OUTPUT_KEYS[slotIndex]
-    return key ? resolveScalar(prompt, inputs[key], nextVisited) : null
+    return key ? resolveScalar(prompt, inputs[key], nextVisited, budget) : null
   }
   if (
     type === 'UNETLoader' ||
     type === 'UNet loader with Name (Image Saver)'
   ) {
-    return resolveScalar(prompt, inputs.unet_name, nextVisited)
+    return resolveScalar(prompt, inputs.unet_name, nextVisited, budget)
   }
   if (type === 'CheckpointLoaderSimple') {
-    return resolveScalar(prompt, inputs.ckpt_name, nextVisited)
+    return resolveScalar(prompt, inputs.ckpt_name, nextVisited, budget)
   }
   if (type === 'Sampler Selector (Image Saver)') {
-    return resolveScalar(prompt, inputs.sampler_name, nextVisited)
+    return resolveScalar(prompt, inputs.sampler_name, nextVisited, budget)
   }
   if (type === 'Scheduler Selector (Image Saver)') {
-    return resolveScalar(prompt, inputs.scheduler, nextVisited)
+    return resolveScalar(prompt, inputs.scheduler, nextVisited, budget)
   }
   if (type === 'Width/Height Literal (Image Saver)') {
-    return resolveScalar(prompt, inputs.size, nextVisited)
+    return resolveScalar(prompt, inputs.size, nextVisited, budget)
   }
   if (type === 'Int Literal (Image Saver)') {
-    return resolveScalar(prompt, inputs.int, nextVisited)
+    return resolveScalar(prompt, inputs.int, nextVisited, budget)
   }
   if (type === 'Cfg Literal (Image Saver)') {
-    return resolveScalar(prompt, inputs.cfg, nextVisited)
+    return resolveScalar(prompt, inputs.cfg, nextVisited, budget)
   }
   if (type === 'String Literal (Image Saver)') {
-    return resolveScalar(prompt, inputs.string, nextVisited)
+    return resolveScalar(prompt, inputs.string, nextVisited, budget)
   }
   if (
     type === 'PrimitiveInt' ||
@@ -412,34 +465,34 @@ function resolveScalar(
     type === 'PrimitiveStringMultiline' ||
     type === 'Any to String (Image Saver)'
   ) {
-    return resolveScalar(prompt, inputs.value, nextVisited)
+    return resolveScalar(prompt, inputs.value, nextVisited, budget)
   }
   if (type === 'easy stringJoinLines') {
-    return resolveScalar(prompt, inputs.string, nextVisited)
+    return resolveScalar(prompt, inputs.string, nextVisited, budget)
   }
   if (type === 'StringConcatenate') {
-    const a = resolveScalar(prompt, inputs.string_a, nextVisited)
-    const b = resolveScalar(prompt, inputs.string_b, nextVisited)
-    const delim = resolveScalar(prompt, inputs.delimiter, nextVisited)
+    const a = resolveScalar(prompt, inputs.string_a, nextVisited, budget)
+    const b = resolveScalar(prompt, inputs.string_b, nextVisited, budget)
+    const delim = resolveScalar(prompt, inputs.delimiter, nextVisited, budget)
     const aStr = typeof a === 'string' ? a : a !== null ? String(a) : ''
     const bStr = typeof b === 'string' ? b : b !== null ? String(b) : ''
     const dStr = typeof delim === 'string' ? delim : ''
-    if (aStr && bStr) return `${aStr}${dStr}${bStr}`
-    return aStr || bStr || null
+    if (aStr && bStr) return clampText(`${aStr}${dStr}${bStr}`)
+    return clampText(aStr || bStr || null)
   }
   if (type === 'CLIPTextEncode') {
-    return resolveScalar(prompt, inputs.text, nextVisited)
+    return resolveScalar(prompt, inputs.text, nextVisited, budget)
   }
 
   // Model pass-through nodes (LoRA loaders, IP-Adapter wrappers, etc.)
   if ('model' in inputs && isLinkTuple(inputs.model)) {
-    return resolveScalar(prompt, inputs.model, nextVisited)
+    return resolveScalar(prompt, inputs.model, nextVisited, budget)
   }
 
   // Generic single-value literal fallback
   for (const key of ['unet_name', 'ckpt_name', 'text', 'string', 'value']) {
     if (key in inputs && !isLinkTuple(inputs[key])) {
-      const candidate = resolveScalar(prompt, inputs[key], nextVisited)
+      const candidate = resolveScalar(prompt, inputs[key], nextVisited, budget)
       if (candidate !== null) return candidate
     }
   }
@@ -452,8 +505,15 @@ function resolveConditioningText(
   prompt: ComfyPrompt,
   raw: unknown,
   visited = new Set<string>(),
+  budget: ResolveBudget = { steps: 0 },
 ): string | null {
-  if (!isLinkTuple(raw) || visited.size > 32) return null
+  if (
+    !isLinkTuple(raw) ||
+    visited.size > 32 ||
+    ++budget.steps > MAX_GRAPH_STEPS
+  ) {
+    return null
+  }
   const [nodeId] = raw
   if (visited.has(nodeId)) return null
   const nextVisited = new Set(visited)
@@ -463,11 +523,12 @@ function resolveConditioningText(
   if (!isPlainObject(node) || !isPlainObject(node.inputs)) return null
 
   if (node.class_type === 'CLIPTextEncode') {
-    const val = resolveScalar(prompt, node.inputs.text)
-    return typeof val === 'string' ? asNonEmptyString(val) : null
+    const val = resolveScalar(prompt, node.inputs.text, new Set(), budget)
+    return typeof val === 'string' ? clampText(asNonEmptyString(val)) : null
   }
 
   const parts: string[] = []
+  let totalLen = 0
   for (const key of [
     'conditioning_1',
     'conditioning_2',
@@ -480,14 +541,17 @@ function resolveConditioningText(
         prompt,
         node.inputs[key],
         nextVisited,
+        budget,
       )
       if (sub && !parts.includes(sub)) {
         parts.push(sub)
+        totalLen += sub.length
+        if (totalLen >= MAX_RESOLVED_TEXT_LENGTH) break
       }
     }
   }
 
-  return parts.length > 0 ? parts.join('\n\n') : null
+  return parts.length > 0 ? clampText(parts.join('\n\n')) : null
 }
 
 /** Follow a latent link upstream to an EmptyLatentImage to recover width, height, and batch size. */
@@ -514,9 +578,9 @@ function resolveLatentDimensions(
     node.class_type === 'EmptySD3LatentImage'
   ) {
     return {
-      width: asNumber(resolveScalar(prompt, node.inputs.width)),
-      height: asNumber(resolveScalar(prompt, node.inputs.height)),
-      batch: asNumber(resolveScalar(prompt, node.inputs.batch_size)),
+      width: asSafeInt(resolveScalar(prompt, node.inputs.width)),
+      height: asSafeInt(resolveScalar(prompt, node.inputs.height)),
+      batch: asSafeInt(resolveScalar(prompt, node.inputs.batch_size)),
     }
   }
 
@@ -632,7 +696,7 @@ function extractComfyGraphValues(
 
   const steps =
     (chosenSampler
-      ? asNumber(resolveScalar(prompt, chosenSampler.inputs.steps))
+      ? asSafeInt(resolveScalar(prompt, chosenSampler.inputs.steps))
       : null) ?? paramsFallback.steps
 
   const cfg =
@@ -642,7 +706,7 @@ function extractComfyGraphValues(
 
   const seed =
     (chosenSampler
-      ? asNumber(
+      ? asSafeInt(
           resolveScalar(
             prompt,
             chosenSampler.inputs.seed ?? chosenSampler.inputs.noise_seed,
@@ -676,19 +740,6 @@ function extractComfyGraphValues(
     height: latent.height ?? paramsFallback.height,
     positive,
     negative,
-  }
-}
-
-/** Extract the raw embedded ComfyUI API prompt graph from a PNG buffer, if present. */
-export function extractPromptGraphFromPng(buf: Uint8Array): ComfyPrompt | null {
-  const { textChunks } = readPngTextChunks(buf)
-  const rawPrompt = textChunks.get('prompt')
-  if (!rawPrompt) return null
-  try {
-    const parsed: unknown = JSON.parse(rawPrompt)
-    return isComfyPrompt(parsed) ? parsed : null
-  } catch {
-    return null
   }
 }
 

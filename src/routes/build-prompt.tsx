@@ -123,7 +123,19 @@ export const Route = createFileRoute('/build-prompt')({
   loader: async () => {
     const [comfy, initialGallery] = await Promise.all([
       getComfyDetailsFn(),
-      getGalleryFn({ data: { limit: GALLERY_PAGE_SIZE, offset: 0 } }),
+      getGalleryFn({ data: { limit: GALLERY_PAGE_SIZE, offset: 0 } }).catch(
+        (err): GalleryListResult => ({
+          configured: true,
+          totalCount: 0,
+          filteredCount: 0,
+          items: [],
+          facets: { models: [], samplers: [], schedulers: [] },
+          error:
+            err instanceof Error
+              ? err.message
+              : 'Unable to load gallery index.',
+        }),
+      ),
     ])
     return { ...comfy, initialGallery }
   },
@@ -276,8 +288,8 @@ function RouteComponent() {
   }
 
   function handleSelectGalleryAsset(asset: GalleryAsset) {
-    setSelectedAssetId(asset.id)
     if (!asset.isAnimaCompatible) {
+      setSelectedAssetId(asset.id)
       setIncompatibleNotice({
         filename: asset.filename,
         reason:
@@ -291,6 +303,7 @@ function RouteComponent() {
       setPendingOverwriteAsset(asset)
       return
     }
+    setSelectedAssetId(asset.id)
     setIncompatibleNotice(null)
     applySnapshot(assetToSnapshot(asset))
     setRightTab('builder')
@@ -298,6 +311,7 @@ function RouteComponent() {
 
   function confirmOverwriteFromGallery() {
     if (!pendingOverwriteAsset) return
+    setSelectedAssetId(pendingOverwriteAsset.id)
     setIncompatibleNotice(null)
     applySnapshot(assetToSnapshot(pendingOverwriteAsset))
     setPendingOverwriteAsset(null)
@@ -341,9 +355,7 @@ function RouteComponent() {
     try {
       const queued: BatchJob[] = []
       for (const run of batchRuns) {
-        const { prompt_id } = await submitPromptFn({
-          data: sourceAssetId ? { ...run, sourceAssetId } : run,
-        })
+        const { prompt_id } = await submitPromptFn({ data: run })
         queued.push({
           promptId: prompt_id,
           overrides: run,

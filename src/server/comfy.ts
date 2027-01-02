@@ -1,6 +1,6 @@
 import { createServerFn } from '@tanstack/react-start'
 import template from '../workflows/anima-base-template.json'
-import type { AnimaOverrides, ComfyImage, ComfyPrompt } from '../types'
+import type { AnimaOverrides, ComfyImage } from '../types'
 import { ANIMA_BASIC_BINDINGS } from '../types'
 import { applyOverrides } from '../lib/prompt-utils'
 
@@ -59,22 +59,17 @@ export const getComfyDetailsFn = createServerFn({ method: 'GET' }).handler(
   },
 )
 
-type SubmitPromptInput = AnimaOverrides & {
-  sourceAssetId?: string
-}
-
 /**
  * Queue one Anima workflow in ComfyUI, not just its positive or negative text.
  *
  * @param request The server-function request. Its data holds the template
- * overrides and optional sourceAssetId; supplied positive and negative prompt
- * text is trimmed.
+ * overrides; supplied positive and negative prompt text is trimmed.
  * @returns The prompt_id for the queued workflow.
  * @throws {Error} The overrides cannot be applied, ComfyUI is not configured,
  * or submission fails.
  */
 export const submitPromptFn = createServerFn({ method: 'POST' })
-  .validator((payload: SubmitPromptInput) => {
+  .validator((payload: AnimaOverrides) => {
     // This check only validates the outer shape, not individual fields.
     if (Object.prototype.toString.call(payload) !== '[object Object]') {
       throw new Error('Expected an overrides object')
@@ -83,9 +78,8 @@ export const submitPromptFn = createServerFn({ method: 'POST' })
   })
   .handler(async ({ data }) => {
     const apiUrl = getBaseUrl()
-    const { sourceAssetId, ...overrides } = data
 
-    const normalized: AnimaOverrides = { ...overrides }
+    const normalized: AnimaOverrides = { ...data }
     if (normalized.positive !== undefined) {
       normalized.positive = normalized.positive.trim()
     }
@@ -93,29 +87,7 @@ export const submitPromptFn = createServerFn({ method: 'POST' })
       normalized.negative = normalized.negative.trim()
     }
 
-    let baseGraph: ComfyPrompt = template
-    if (sourceAssetId) {
-      const [
-        { default: fs },
-        { resolveAssetFile },
-        { extractPromptGraphFromPng, hasAnimaTemplateBindings },
-      ] = await Promise.all([
-        import('node:fs'),
-        import('./gallery-db'),
-        import('../lib/png-metadata'),
-      ])
-      const resolved = resolveAssetFile(sourceAssetId)
-      if (resolved) {
-        const embedded = extractPromptGraphFromPng(
-          fs.readFileSync(resolved.filePath),
-        )
-        if (embedded && hasAnimaTemplateBindings(embedded)) {
-          baseGraph = embedded
-        }
-      }
-    }
-
-    const prompt = applyOverrides(baseGraph, ANIMA_BASIC_BINDINGS, normalized)
+    const prompt = applyOverrides(template, ANIMA_BASIC_BINDINGS, normalized)
 
     const response = await fetch(new URL('/prompt', apiUrl), {
       method: 'POST',

@@ -331,15 +331,15 @@ export function scanGalleryDirectory(): {
         file.subfolder,
         file.mtimeMs,
         file.size,
-        meta.width,
-        meta.height,
+        safeSqliteInt(meta.width),
+        safeSqliteInt(meta.height),
         meta.model,
         meta.sampler,
         meta.scheduler,
-        meta.steps,
+        safeSqliteInt(meta.steps),
         meta.cfg,
-        meta.seed,
-        meta.batch,
+        safeSqliteInt(meta.seed),
+        safeSqliteInt(meta.batch),
         meta.positive,
         meta.negative,
         meta.immichTags,
@@ -519,45 +519,89 @@ export function queryGallery(
   }
 }
 
-/** Resolve an opaque gallery asset ID to a verified PNG file strictly within COMFYUI_OUTPUT_DIR. */
-export function resolveAssetFile(
+/** Ensure integer columns only store exact JS safe integers so node:sqlite never throws ERR_OUT_OF_RANGE. */
+function safeSqliteInt(value: number | null): number | null {
+  if (value === null || !Number.isSafeInteger(value)) return null
+  return value
+}
+
+export type VerifiedAssetRead =
+  | { status: 'not-found' }
+  | { status: 'not-modified'; etag: string }
+  | { status: 'ok'; bytes: Uint8Array; etag: string; filename: string }
+
+/**
+ * Resolve an opaque gallery asset ID strictly within COMFYUI_OUTPUT_DIR,
+ * verify the PNG header, and read bytes from the same open file descriptor
+ * (eliminating path-reopen TOCTOU and concurrent ENOENT 500s).
+ */
+export function readVerifiedAssetFile(
   id: string,
-): { filePath: string; stat: fs.Stats; filename: string } | null {
-  if (!ASSET_ID_PATTERN.test(id)) return null
+  ifNoneMatch?: string | null,
+): VerifiedAssetRead {
+  if (!ASSET_ID_PATTERN.test(id)) return { status: 'not-found' }
   const outputDir = getOutputDir()
-  if (!outputDir) return null
+  if (!outputDir) return { status: 'not-found' }
 
   let rootReal: string
   try {
     rootReal = fs.realpathSync(outputDir)
   } catch {
-    return null
+    return { status: 'not-found' }
   }
 
-  const db = getDb()
-  const row = db
-    .prepare('SELECT rel_path, filename FROM assets WHERE id = ?')
-    .get(id) as { rel_path: string; filename: string } | undefined
-  if (!row) return null
+  let row: { rel_path: string; filename: string } | undefined
+  try {
+    const db = getDb()
+    row = db
+      .prepare('SELECT rel_path, filename FROM assets WHERE id = ?')
+      .get(id) as { rel_path: string; filename: string } | undefined
+  } catch {
+    return { status: 'not-found' }
+  }
+  if (!row) return { status: 'not-found' }
 
+  let fd: number | null = null
   try {
     const candidatePath = path.resolve(rootReal, row.rel_path)
     const targetReal = fs.realpathSync(candidatePath)
-    if (!isWithinRoot(rootReal, targetReal)) return null
-    const stat = fs.statSync(targetReal)
-    if (!stat.isFile()) return null
+    if (!isWithinRoot(rootReal, targetReal)) return { status: 'not-found' }
 
-    const fd = fs.openSync(targetReal, 'r')
-    try {
-      const header = new Uint8Array(8)
-      const bytesRead = fs.readSync(fd, header, 0, 8, 0)
-      if (bytesRead < 8 || !isPngBuffer(header)) return null
-    } finally {
-      fs.closeSync(fd)
+    fd = fs.openSync(targetReal, 'r')
+    const stat = fs.fstatSync(fd)
+    if (!stat.isFile()) return { status: 'not-found' }
+
+    const header = new Uint8Array(8)
+    const bytesRead = fs.readSync(fd, header, 0, 8, 0)
+    if (bytesRead < 8 || !isPngBuffer(header)) return { status: 'not-found' }
+
+    const etag = `"${stat.size}-${Math.trunc(stat.mtimeMs)}"`
+    if (ifNoneMatch && ifNoneMatch === etag) {
+      return { status: 'not-modified', etag }
     }
 
-    return { filePath: targetReal, stat, filename: row.filename }
+    const bytes = Buffer.allocUnsafe(stat.size)
+    let offset = 0
+    while (offset < stat.size) {
+      const read = fs.readSync(fd, bytes, offset, stat.size - offset, offset)
+      if (read === 0) break
+      offset += read
+    }
+    const finalBytes = offset === stat.size ? bytes : bytes.subarray(0, offset)
+    if (finalBytes.byteLength < 8 || !isPngBuffer(finalBytes)) {
+      return { status: 'not-found' }
+    }
+
+    return { status: 'ok', bytes: finalBytes, etag, filename: row.filename }
   } catch {
-    return null
+    return { status: 'not-found' }
+  } finally {
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd)
+      } catch {
+        // Ignore close error on already-failed handle.
+      }
+    }
   }
 }
